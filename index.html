@@ -85,6 +85,32 @@
   .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}
   .toggle.on .sw{background:var(--herb)}
   .toggle.on .sw::after{left:21px}
+  /* ----- Onglet compte, filtres, QoL ----- */
+  nav.tabs .ti{position:relative;display:grid}
+  .sdot{position:absolute;top:-1px;right:-4px;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px var(--card)}
+  .rtools{position:sticky;top:var(--hh);z-index:6;background:var(--bg);padding-top:2px}
+  .search .clr{display:grid;place-items:center;width:36px;height:36px;margin-right:-8px;border-radius:10px;color:var(--muted)}
+  .search input[type=search]::-webkit-search-cancel-button{display:none}
+  .sortrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 10px;font-size:13.5px}
+  .sortsel{display:flex;align-items:center;gap:6px;background:var(--card);border-radius:12px;padding:0 10px;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--muted)}
+  .sortsel select{border:none;background:none;font-size:14px;font-weight:600;color:var(--ink);padding:9px 2px;outline:none}
+  .rcard{padding:0;align-items:stretch;gap:0}
+  .rmain{flex:1;display:flex;gap:14px;align-items:flex-start;text-align:left;padding:14px 4px 14px 16px}
+  .fav{width:48px;display:grid;place-items:center;color:#cbbdae;flex:none}
+  .fav.on{color:#e0a106}
+  .fav.on svg.i,.favon svg.i{fill:#f2b632;stroke:#d08f00}
+  .days7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  .d7{padding:9px 0;border-radius:10px;font-size:13px;font-weight:700;text-align:center;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line)}
+  .d7.on{background:var(--c);color:#fff;box-shadow:none}
+  .d7.self{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c);color:var(--c)}
+  .acc{display:grid;gap:10px}
+  @media(min-width:760px){.acc{grid-template-columns:1fr 1fr;align-items:start}}
+  .pt{font-weight:700;font-size:16px}
+  .ps{font-size:14px;margin:6px 0 12px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .stats div{background:var(--sunk);border-radius:14px;padding:12px;text-align:center}
+  .stats b{display:block;font:700 26px/1 var(--serif)}
+  .stats span{font-size:12.5px;color:var(--muted)}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -93,7 +119,6 @@
 <body>
 <header>
   <div class="ttl"><h1 id="title">Ma semaine</h1><p id="sub"></p></div>
-  <button class="icon-btn" data-act="settings" aria-label="Réglages et sauvegarde" id="setBtn"></button>
 </header>
 
 <style>
@@ -240,6 +265,8 @@
   .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translate(-50%,10px);background:var(--ink);color:#fff;padding:11px 18px;border-radius:14px;z-index:30;font-size:14.5px;font-weight:600;opacity:0;transition:.2s;pointer-events:none;white-space:nowrap}
   .toast.on{opacity:1;transform:translate(-50%,0)}
+  .toast.undo{pointer-events:auto;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px}
+  #undoBtn{background:#ffffff22;color:#ffc9bd;font-weight:700;border-radius:10px;padding:8px 12px}
 </style>
 
 <main id="main"></main>
@@ -272,6 +299,8 @@ const ICONS = {
   edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
   left:'<path d="m15 5-7 7 7 7"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  sort:'<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>',
   right:'<path d="m9 5 7 7-7 7"/>',
   phone:'<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18h2"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
@@ -375,7 +404,7 @@ save();
 try{ navigator.storage?.persist?.(); }catch(e){}
 
 let tab = "semaine";
-let recFilter = {q:"", cat:"Toutes"};
+let recFilter = {q:"", cat:"Toutes", sort:"az"};
 let didAutoScroll = false;
 let slotCtx = null;      // case du planning en cours d'édition
 let edit = null;         // recette en cours d'édition
@@ -390,7 +419,13 @@ const num = v => { if(v===null||v===undefined||v==="") return null; const n = pa
 const fmtNum = n => String(Math.round(n*100)/100).replace(".", ",");
 const todayIdx = () => (new Date().getDay()+6)%7;
 const plural = (n, a, b) => n + " " + (n>1 ? b : a);
-function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("on"),1900); }
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.remove("undo"); t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("on"),1900); }
+const snap = () => JSON.stringify(state);
+function toastUndo(msg, before){
+  const t = $("#toast"); t.innerHTML = `<span>${esc(msg)}</span><button id="undoBtn">Annuler</button>`; t.classList.add("on","undo");
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove("on","undo"), 5000);
+  $("#undoBtn").onclick = ()=>{ state = JSON.parse(before); save(); render(); toast("C'est annulé"); };
+}
 function toBase(u,q){
   if(q===null) return {u, q:null};
   if(u==="kg") return {u:"g", q:q*1000};
@@ -425,20 +460,22 @@ addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); deferredPrompt 
 addEventListener("appinstalled", ()=>{ deferredPrompt = null; toast("Appli installée"); render(); });
 
 function render(){
-  $("#tabs").innerHTML = [["semaine","cal","Semaine"],["recettes","book","Recettes"],["courses","cart","Courses"]]
-    .map(([k,i,l])=>`<button data-tab="${k}" class="${tab===k?"on":""}" aria-current="${tab===k}">${ico(i)}${l}</button>`).join("");
-  $("#setBtn").innerHTML = ico("set",22);
+  const dot = cloud.user ? `<i class="sdot" style="background:${(STATUS[cloud.status]||STATUS.ok)[1]}"></i>` : "";
+  $("#tabs").innerHTML = [["semaine","cal","Semaine"],["recettes","book","Recettes"],["courses","cart","Courses"],["compte","user","Compte"]]
+    .map(([k,i,l])=>`<button data-tab="${k}" class="${tab===k?"on":""}" aria-current="${tab===k}"><span class="ti">${ico(i)}${k==="compte"?dot:""}</span>${l}</button>`).join("");
   const planned = Object.keys(W().plan).filter(k=>getRecipe(W().plan[k].rid)).length;
   const shop = computeList();
   const toBuy = shop.filter(i=>!i.pantry && !W().checked[i.key]).length + W().extras.filter(x=>!x.done).length;
   const T = {
     semaine:["Ma semaine", planned ? `${plural(planned,"repas prévu","repas prévus")} sur 28` : "Touche une case pour choisir un plat"],
     recettes:["Mes recettes", plural(state.recipes.length,"recette","recettes")],
-    courses:["Mes courses", toBuy ? `${plural(toBuy,"article","articles")} à acheter` : "Rien à acheter pour l'instant"]
+    courses:["Mes courses", toBuy ? `${plural(toBuy,"article","articles")} à acheter` : "Rien à acheter pour l'instant"],
+    compte:["Mon compte", cloud.user ? (STATUS[cloud.status]||STATUS.ok)[0] : "Réglages et sauvegarde"]
   }[tab];
   $("#title").textContent = T[0]; $("#sub").textContent = T[1];
   const m = $("#main");
-  m.innerHTML = tab==="semaine" ? renderWeek() : tab==="recettes" ? renderRecipes() : renderShopping(shop);
+  m.innerHTML = tab==="semaine" ? renderWeek() : tab==="recettes" ? renderRecipes() : tab==="courses" ? renderShopping(shop) : renderAccount();
+  if(tab==="compte") bindImport();
   document.querySelector(".fab")?.remove();
   if(tab==="recettes"){ document.body.insertAdjacentHTML("beforeend", `<button class="fab" data-act="newRecipe">${ico("plus",22)}Recette</button>`); }
   document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px");
@@ -456,29 +493,29 @@ function weekNav(){
 }
 
 function banners(){
-  let h = "";
+  const list = []; let h = "";
   const now = Date.now();
   if(pendingJoin() && !cloud.user){
-    h += `<div class="banner"><div class="bt">${ico("user")}<b>On t'invite à partager un carnet de recettes</b></div><p>Connecte-toi avec Google pour le rejoindre. Tes recettes actuelles y seront ajoutées.</p>
-      <div class="ba"><button class="btn sm" data-act="signIn">Se connecter avec Google</button><button class="btn ghost sm" data-act="cancelJoin">Non merci</button></div></div>`;
+    list.push(`<div class="banner"><div class="bt">${ico("user")}<b>On t'invite à partager un carnet de recettes</b></div><p>Connecte-toi avec Google pour le rejoindre. Tes recettes actuelles y seront ajoutées.</p>
+      <div class="ba"><button class="btn sm" data-act="signIn">Se connecter avec Google</button><button class="btn ghost sm" data-act="cancelJoin">Non merci</button></div></div>`);
   } else if(!cloud.user && (cloud.ready || !wasSignedIn()) && !(state.cloudSnooze > now)){
-    h += `<div class="banner"><div class="bt">${ico("user")}<b>Sauvegarde tes recettes en ligne</b></div><p>Connecte-toi avec Google pour ne jamais les perdre, les retrouver sur tous tes appareils et partager le carnet.</p>
-      <div class="ba"><button class="btn sm" data-act="signIn">Se connecter avec Google</button><button class="btn ghost sm" data-act="snoozeCloud">Plus tard</button></div></div>`;
+    list.push(`<div class="banner"><div class="bt">${ico("user")}<b>Sauvegarde tes recettes en ligne</b></div><p>Connecte-toi avec Google pour ne jamais les perdre, les retrouver sur tous tes appareils et partager le carnet.</p>
+      <div class="ba"><button class="btn sm" data-act="signIn">Se connecter avec Google</button><button class="btn ghost sm" data-act="snoozeCloud">Plus tard</button></div></div>`);
   }
   if(!standalone() && !(state.installSnooze > now) && (deferredPrompt || isIOS || isAndroid)){
     const how = deferredPrompt ? "" : isIOS
       ? `<br><b>Dans Safari :</b> touche le bouton Partager (le carré avec une flèche), puis « Sur l'écran d'accueil ».`
       : `<br><b>Dans le navigateur :</b> ouvre le menu (⋮ ou ≡), puis « Installer l'application » ou « Ajouter à → Écran d'accueil ».`;
-    h += `<div class="banner"><div class="bt">${ico("phone")}<b>Installe l'appli sur ton téléphone</b></div><p>Elle aura sa propre icône, marchera sans réseau au magasin, et tes recettes seront mieux protégées.${how}</p>
-      <div class="ba">${deferredPrompt?`<button class="btn sm" data-act="install">Installer</button>`:""}<button class="btn ghost sm" data-act="snoozeInstall">Plus tard</button></div></div>`;
+    list.push(`<div class="banner"><div class="bt">${ico("phone")}<b>Installe l'appli sur ton téléphone</b></div><p>Elle aura sa propre icône, marchera sans réseau au magasin, et tes recettes seront mieux protégées.${how}</p>
+      <div class="ba">${deferredPrompt?`<button class="btn sm" data-act="install">Installer</button>`:""}<button class="btn ghost sm" data-act="snoozeInstall">Plus tard</button></div></div>`);
   }
   const last = state.lastBackup || state.createdAt;
   const days = Math.floor((now - last) / 864e5);
   if(!cloud.user && state.recipes.length && days >= 21 && !(state.backupSnooze > now)){
-    h += `<div class="banner"><div class="bt">${ico("down")}<b>Pense à sauvegarder tes recettes</b></div><p>${state.lastBackup?`Dernière sauvegarde il y a ${days} jours.`:"Tu n'as encore jamais fait de sauvegarde."} Garde le fichier quelque part (mail, Drive…) pour ne jamais perdre ton carnet.</p>
-      <div class="ba"><button class="btn sm" data-act="export">Sauvegarder</button><button class="btn ghost sm" data-act="snoozeBackup">Plus tard</button></div></div>`;
+    list.push(`<div class="banner"><div class="bt">${ico("down")}<b>Pense à sauvegarder tes recettes</b></div><p>${state.lastBackup?`Dernière sauvegarde il y a ${days} jours.`:"Tu n'as encore jamais fait de sauvegarde."} Garde le fichier quelque part (mail, Drive…) pour ne jamais perdre ton carnet.</p>
+      <div class="ba"><button class="btn sm" data-act="export">Sauvegarder</button><button class="btn ghost sm" data-act="snoozeBackup">Plus tard</button></div></div>`);
   }
-  return h;
+  return list[0] || "";
 }
 
 /* ================= Semaine ================= */
@@ -527,21 +564,50 @@ function renderWeek(){
 }
 
 /* ================= Recettes ================= */
+const createdOf = r => r.createdAt || parseInt(String(r.id).slice(0,8),36) || 0;
+function recipeStats(){
+  const st = {};
+  for(const [wk,w] of Object.entries(state.weeks)) for(const [k,e] of Object.entries(w.plan||{})){
+    if(e.left) continue;
+    const d = new Date(wk+"T12:00:00"); d.setDate(d.getDate() + (+k.split("-")[0]));
+    const x = st[e.rid] ||= {n:0, last:0}; x.n++; if(d.getTime() > x.last) x.last = d.getTime();
+  }
+  return st;
+}
+const SORTS = [["az","A → Z"],["recent","Ajoutées récemment"],["often","Les plus faites"],["forgot","Pas faites depuis longtemps"]];
+function lastLabel(x){
+  if(!x || !x.n) return "Jamais prévue";
+  const days = Math.round((Date.now() - x.last) / 864e5);
+  const when = days < 0 ? "prévue bientôt" : days === 0 ? "aujourd'hui" : days === 1 ? "hier" : `il y a ${days} jours`;
+  return `${plural(x.n,"fois","fois")} · ${when}`;
+}
 function renderRecipes(){
   const q = norm(recFilter.q);
-  let list = state.recipes.slice().sort((a,b)=>a.name.localeCompare(b.name,"fr"));
+  const st = recipeStats();
+  let list = state.recipes.slice();
   const counts = {}; state.recipes.forEach(r=>counts[r.cat]=(counts[r.cat]||0)+1);
-  if(recFilter.cat!=="Toutes") list = list.filter(r=>r.cat===recFilter.cat);
-  if(q) list = list.filter(r => norm(r.name).includes(q) || r.ingredients.some(i=>norm(i.n).includes(q)));
-  let h = `<label class="search">${ico("search")}<input id="recSearch" placeholder="Un plat, un ingrédient…" value="${esc(recFilter.q)}" autocomplete="off"></label>`;
+  const favs = state.recipes.filter(r=>r.fav).length;
+  if(recFilter.cat==="fav") list = list.filter(r=>r.fav);
+  else if(recFilter.cat!=="Toutes") list = list.filter(r=>r.cat===recFilter.cat);
+  if(q) list = list.filter(r => norm(r.name).includes(q) || norm(r.cat).includes(q) || r.ingredients.some(i=>norm(i.n).includes(q)));
+  const az = (a,b)=>a.name.localeCompare(b.name,"fr");
+  const sorters = {
+    az, recent:(a,b)=>createdOf(b)-createdOf(a),
+    often:(a,b)=>((st[b.id]?.n||0)-(st[a.id]?.n||0)) || az(a,b),
+    forgot:(a,b)=>((st[a.id]?.last||0)-(st[b.id]?.last||0)) || az(a,b)
+  };
+  list.sort(sorters[recFilter.sort] || az);
+  let h = `<div class="rtools"><label class="search">${ico("search")}<input id="recSearch" type="search" placeholder="Chercher un plat, un ingrédient…" value="${esc(recFilter.q)}" autocomplete="off" enterkeyhint="search">${recFilter.q?`<button class="clr" data-act="clearSearch" aria-label="Effacer la recherche">${ico("x",18)}</button>`:""}</label>`;
   h += `<div class="chips"><button class="chip ${recFilter.cat==="Toutes"?"on":""}" data-act="recCat" data-cat="Toutes">Toutes<span>${state.recipes.length}</span></button>` +
+       (favs?`<button class="chip ${recFilter.cat==="fav"?"on":""}" data-act="recCat" data-cat="fav">★ Favoris<span>${favs}</span></button>`:"") +
        CAT_NAMES.filter(c=>counts[c]).map(c=>`<button class="chip ${recFilter.cat===c?"on":""}" data-act="recCat" data-cat="${c}">${c}<span>${counts[c]}</span></button>`).join("") + `</div>`;
+  h += `<div class="sortrow"><span class="muted">${plural(list.length,"recette","recettes")}</span><label class="sortsel">${ico("sort",16)}<select id="recSort" aria-label="Trier">${SORTS.map(([k,l])=>`<option value="${k}" ${recFilter.sort===k?"selected":""}>${l}</option>`).join("")}</select></label></div></div>`;
   if(!state.recipes.length) return h + `<div class="empty"><b>Ton carnet est vide.</b><br>Touche <b>+ Recette</b> en bas pour ajouter ton premier plat.</div>`;
-  if(!list.length) return h + `<div class="empty">Aucune recette ne correspond.</div>`;
+  if(!list.length) return h + `<div class="empty">Aucune recette ne correspond.<br><button class="btn ghost sm" style="margin-top:10px" data-act="resetFilters">Tout afficher</button></div>`;
   return h + `<div class="rgrid">` + list.map(r=>{
     const cs = CATS[r.cat] || CATS.Autre;
     const ingr = r.ingredients.map(i=>i.n).filter(Boolean);
-    return `<button class="rcard" data-act="viewRecipe" data-id="${r.id}" style="${catStyle(r.cat)}"><span class="ic">${ico(cs.icon,22)}</span><span class="bd"><div class="rt">${esc(r.name)}</div><div class="rm"><span class="pill">${esc(r.cat)}</span>${r.portions} pers. · ${plural(ingr.length,"ingrédient","ingrédients")}</div>${ingr.length?`<div class="ri">${esc(ingr.join(", "))}</div>`:""}</span></button>`;
+    return `<div class="rcard" style="${catStyle(r.cat)}"><button class="rmain" data-act="viewRecipe" data-id="${r.id}"><span class="ic">${ico(cs.icon,22)}</span><span class="bd"><div class="rt">${esc(r.name)}</div><div class="rm"><span class="pill">${esc(r.cat)}</span>${r.portions} pers. · ${lastLabel(st[r.id])}</div>${ingr.length?`<div class="ri">${esc(ingr.join(", "))}</div>`:""}</span></button><button class="fav ${r.fav?"on":""}" data-act="fav" data-id="${r.id}" aria-label="${r.fav?"Retirer des favoris":"Ajouter aux favoris"}" aria-pressed="${!!r.fav}">${ico("star",20)}</button></div>`;
   }).join("") + `</div>`;
 }
 
@@ -573,7 +639,7 @@ function renderShopping(all){
   h += `<div class="addbar"><label class="search">${ico("plus")}<input id="extraInput" placeholder="Ajouter autre chose (ex : éponges)" autocomplete="off" enterkeyhint="done"></label><button class="btn" data-act="addExtra" aria-label="Ajouter">${ico("check")}</button></div>`;
   if(!total && !pantry.length) return h + `<div class="empty"><b>Ta liste est vide.</b><br>Choisis des plats dans <b>Semaine</b> : les ingrédients arrivent ici automatiquement, additionnés et rangés par rayon.</div>`;
   if(total){
-    h += `<div class="sum"><div class="row"><div style="flex:1"><div class="big">${total-got}</div><div class="muted" style="font-size:14px">à acheter · ${got} déjà là</div></div><button class="btn sm" data-act="share">${ico("share",18)}Partager</button></div><div class="bar"><i style="width:${Math.round(got/total*100)}%"></i></div><p class="tip">Coche ce que tu as déjà ou ce que tu mets dans le caddie. Touche ${ico("dots",14)} pour ranger un article au placard ou changer son rayon.</p>${got?`<button class="btn ghost sm" style="margin-top:10px" data-act="uncheckAll">${ico("x",16)}Tout décocher</button>`:""}</div>`;
+    h += `<div class="sum"><div class="row"><div style="flex:1"><div class="big">${total-got}</div><div class="muted" style="font-size:14px">à acheter · ${got} déjà là</div></div><button class="btn sm" data-act="share">${ico("share",18)}Partager</button></div><div class="bar"><i style="width:${Math.round(got/total*100)}%"></i></div><p class="tip">Coche ce que tu as déjà ou ce que tu mets dans le caddie. Touche ${ico("dots",14)} pour ranger un article au placard ou changer son rayon.</p><div class="ba" style="margin-top:10px">${got?`<button class="btn ghost sm" data-act="uncheckAll">${ico("x",16)}Tout décocher</button>`:""}${extrasDone.length?`<button class="btn ghost sm" data-act="clearDoneExtras">${ico("trash",16)}Retirer les ajouts cochés</button>`:""}</div></div>`;
   }
   const groups = {};
   todo.forEach(i=>(groups[i.rayon] ||= []).push(i));
@@ -598,11 +664,12 @@ function openItemMenu(key){
 }
 
 /* ================= Modales ================= */
-function openModal({title, icon, style="", body, foot=""}){
+function openModal({title, icon, style="", body, foot="", sticky=false}){
   closeModal(true);
   const o = document.createElement("div"); o.className="overlay"; o.id="overlay";
   o.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="${style}"><div class="mhead">${icon?`<span class="mi">${ico(icon)}</span>`:""}<h2>${title}</h2><button class="xbtn" data-act="close" aria-label="Fermer">${ico("x")}</button></div><div class="mbody">${body}</div>${foot?`<div class="mfoot">${foot}</div>`:""}</div>`;
-  o.addEventListener("click", e=>{ if(e.target===o) closeModal(); });
+  if(sticky) o.dataset.sticky = "1";
+  o.addEventListener("click", e=>{ if(e.target===o && !sticky) closeModal(); });
   document.body.appendChild(o);
   document.body.style.overflow = "hidden";
 }
@@ -621,6 +688,7 @@ function openSlot(d, sk){
   if(cur){
     b += `<div class="cur-card"><div class="muted" style="font-size:13px;font-weight:700;color:var(--c)">Au menu</div><div class="t">${esc(cur.name)}</div>
       ${e.left?"":`<div class="cur-row"><span style="font-weight:600">Pour combien ?</span><div class="stepper"><button data-act="pers" data-v="-1" aria-label="Moins">−</button><b>${e.p}</b><button data-act="pers" data-v="1" aria-label="Plus">+</button></div></div>`}
+      <div class="lbl" style="margin:12px 0 6px">Le mettre aussi…</div><div class="days7">${DAYS.map((dn,i)=>{ if(i===d) return `<span class="d7 self">${dn.slice(0,3)}</span>`; const o=W().plan[i+"-"+sk]; const on=o&&o.rid===cur.id; return `<button class="d7 ${on?"on":""}" data-act="copyTo" data-day="${i}" aria-pressed="${on}">${dn.slice(0,3)}</button>`; }).join("")}</div>
       <button class="toggle ${e.left?"on":""}" data-act="toggleLeft" style="margin-top:10px"><span class="tx"><b>Ce sont des restes</b><span>Rien n'est ajouté aux courses pour ce repas</span></span><span class="sw"></span></button>
       <div class="two" style="margin-top:12px"><button class="btn ghost sm" data-act="viewRecipe" data-id="${cur.id}">${ico("book",18)}Voir la recette</button><button class="btn danger sm" data-act="removeSlot">${ico("x",18)}Retirer</button></div></div>
       <div class="sec" style="margin-top:18px">Changer pour…</div>`;
@@ -654,15 +722,20 @@ function slotListHtml(){
 }
 
 /* --- Fiche recette (lecture + planifier) --- */
-function viewRecipe(id){
+function viewRecipe(id, pers){
   const r = getRecipe(id); if(!r) return;
   const cs = CATS[r.cat] || CATS.Autre;
+  const p = pers || r.portions, f = p / (r.portions || 1);
   const defSlot = (SLOTS.find(s=>s.cat===r.cat) || SLOTS[1]).k;
-  const body = `<div style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><span class="pill">${esc(r.cat)}</span><span class="muted" style="font-size:14px">Pour ${r.portions} pers.</span></div>
-    <div class="panel"><ul class="ings">${r.ingredients.map(i=>`<li><span class="q">${num(i.q)!==null?fmtNum(num(i.q))+(i.u&&i.u!=="pièce"?" "+esc(i.u):""):"—"}</span><span>${esc(i.n)}</span></li>`).join("") || "<li class='muted'>Aucun ingrédient</li>"}</ul></div>
+  const x = recipeStats()[r.id];
+  const body = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="pill">${esc(r.cat)}</span><span class="muted" style="font-size:13.5px">${lastLabel(x)}</span></div>
+    <div class="two" style="margin-bottom:12px"><button class="btn ghost sm ${r.fav?"favon":""}" data-act="fav" data-id="${r.id}" data-view="1">${ico("star",18)}${r.fav?"Favori":"Mettre en favori"}</button><button class="btn ghost sm" data-act="dupRecipe" data-id="${r.id}">${ico("copy",18)}Dupliquer</button></div>
+    <div class="panel"><div class="cur-row" style="margin:0 0 6px"><b>Ingrédients</b><div class="stepper"><button data-act="viewPers" data-id="${r.id}" data-p="${Math.max(1,p-1)}" aria-label="Moins">−</button><b>${p}</b><button data-act="viewPers" data-id="${r.id}" data-p="${p+1}" aria-label="Plus">+</button></div></div>
+    ${p!==r.portions?`<p class="muted" style="font-size:13px;margin:0 0 4px">Quantités recalculées pour ${p} (recette prévue pour ${r.portions})</p>`:""}
+    <ul class="ings">${r.ingredients.map(i=>{ const q=num(i.q); return `<li><span class="q">${q!==null?fmtQty(q*f, i.u||""):"—"}</span><span>${esc(i.n)}</span></li>`; }).join("") || "<li class='muted'>Aucun ingrédient</li>"}</ul></div>
     ${r.notes?`<label class="lbl">Notes</label><div class="panel" style="white-space:pre-wrap">${esc(r.notes)}</div>`:""}
-    <label class="lbl">Ajouter au planning</label>
-    <div class="panel"><div class="two"><select class="inp" id="planDay">${DAYS.map((d,i)=>`<option value="${i}" ${i===todayIdx()?"selected":""}>${d}</option>`).join("")}</select><select class="inp" id="planSlot">${SLOTS.map(s=>`<option value="${s.k}" ${s.k===defSlot?"selected":""}>${s.label}</option>`).join("")}</select></div>
+    <label class="lbl">Ajouter au planning (${weekName().toLowerCase()})</label>
+    <div class="panel"><div class="two"><select class="inp" id="planDay">${DAYS.map((d,i)=>`<option value="${i}" ${i===(weekOffset?0:todayIdx())?"selected":""}>${d} ${dayDate(i).getDate()}</option>`).join("")}</select><select class="inp" id="planSlot">${SLOTS.map(s=>`<option value="${s.k}" ${s.k===defSlot?"selected":""}>${s.label}</option>`).join("")}</select></div>
     <button class="btn" style="width:100%;margin-top:8px" data-act="planIt" data-id="${r.id}">${ico("cal",18)}Ajouter</button></div>`;
   openModal({title:esc(r.name), icon:cs.icon, style:catStyle(r.cat), body,
     foot:`<button class="btn ghost" data-act="editRecipe" data-id="${r.id}">${ico("edit",18)}Modifier</button><button class="btn" data-act="close">Fermer</button>`});
@@ -690,7 +763,7 @@ function openRecipe(id, fromSlot){
     <label class="lbl">Notes, étapes (facultatif)</label><textarea class="inp" id="rNotes" placeholder="Cuisson, astuces…">${esc(r?r.notes:"")}</textarea>
     ${id?`<button class="btn danger" style="width:100%;margin-top:18px" data-act="delRecipe">${ico("trash",18)}Supprimer cette recette</button>`:""}`;
   openModal({title: id ? "Modifier la recette" : "Nouvelle recette", body,
-    foot:`<button class="btn ghost" data-act="close">Annuler</button><button class="btn" data-act="saveRecipe">Enregistrer</button>`});
+    foot:`<button class="btn ghost" data-act="close">Annuler</button><button class="btn" data-act="saveRecipe">Enregistrer</button>`, sticky:true});
   if(!id) setTimeout(()=>$("#rName")?.focus(), 80);
 }
 const catSegHtml = () => CAT_NAMES.map(c=>`<button data-act="pickCat" data-cat="${c}" class="${edit.cat===c?"on":""}" style="${catStyle(c)}">${c}</button>`).join("");
@@ -703,7 +776,7 @@ function saveRecipe(){
   const data = {name, cat:edit.cat, portions: parseInt($("#rPers").textContent)||1, notes:$("#rNotes").value.trim(), ingredients};
   if(edit.id){ Object.assign(getRecipe(edit.id), data); toast("Recette modifiée"); }
   else {
-    const r = {id:uid(), ...data}; state.recipes.push(r);
+    const r = {id:uid(), createdAt:Date.now(), ...data}; state.recipes.push(r);
     if(edit.fromSlot && slotCtx){ W().plan[slotCtx.key] = {rid:r.id, p: state.lastPers[slotCtx.sk] ?? r.portions}; toast("Ajoutée et placée au planning"); }
     else toast("Recette ajoutée");
   }
@@ -711,17 +784,24 @@ function saveRecipe(){
 }
 
 /* --- Réglages / sauvegarde --- */
-function openSettings(){
-  const body = `<div class="panel" id="accountBox">${accountHtml()}</div>
-    <div class="panel" style="margin-top:10px"><div style="font-weight:700;font-size:16px">Sauvegarde dans un fichier</div><p class="muted" style="font-size:14px;margin:6px 0 12px">${cloud.user?"Tes recettes sont déjà sauvegardées en ligne. Tu peux aussi garder une copie dans un fichier.":"Tes recettes sont enregistrées sur cet appareil. Fais une sauvegarde de temps en temps, et surtout avant de changer de téléphone."}</p>
-      <div class="two"><button class="btn" data-act="export">${ico("down",18)}Sauvegarder</button><button class="btn ghost" data-act="import">${ico("up",18)}Restaurer</button></div>
-      <input type="file" id="importFile" accept=".json,application/json" hidden></div>
-    <div class="panel" style="margin-top:10px"><div style="font-weight:700;font-size:16px">Toujours à la maison</div><p class="muted" style="font-size:14px;margin:6px 0 10px">Ces ingrédients ne sont jamais ajoutés aux courses.</p><div id="pantryBox">${pantryHtml()}</div>
+function renderAccount(){
+  const st = recipeStats();
+  const top = state.recipes.filter(r=>st[r.id]?.n).sort((a,b)=>st[b.id].n-st[a.id].n).slice(0,3);
+  return `<div class="acc">
+    <div class="panel" id="accountBox">${accountHtml()}</div>
+    ${!standalone() && (deferredPrompt||isIOS||isAndroid) ? `<div class="panel"><div class="pt">Installer l'appli</div><p class="muted ps">${deferredPrompt?"Ajoute-la sur ton écran d'accueil comme une vraie appli.":isIOS?"Dans Safari : bouton Partager, puis « Sur l'écran d'accueil ».":"Menu du navigateur (⋮ ou ≡), puis « Installer l'application »."}</p>${deferredPrompt?`<button class="btn" style="width:100%" data-act="install">${ico("phone",18)}Installer</button>`:""}</div>` : ""}
+    <div class="panel"><div class="pt">Toujours à la maison</div><p class="muted ps">Ces ingrédients ne sont jamais ajoutés aux courses.</p><div id="pantryBox">${pantryHtml()}</div>
       <div class="addbar" style="margin:10px 0 0"><label class="search" style="box-shadow:inset 0 0 0 1.5px var(--line)"><input id="pantryInput" placeholder="Ex : huile d'olive" autocomplete="off"></label><button class="btn" data-act="addPantry" aria-label="Ajouter">${ico("plus")}</button></div></div>
-    <div class="panel" style="margin-top:10px"><div style="font-weight:700;font-size:16px;margin-bottom:10px">Planning</div><button class="btn ghost" style="width:100%" data-act="clearWeek">Vider la semaine affichée</button></div>
-    <p class="muted" style="font-size:13px;text-align:center;margin-top:16px">${plural(state.recipes.length,"recette enregistrée","recettes enregistrées")}</p>`;
-  openModal({title:"Réglages", icon:"set", style:"--c:#231c17", body});
-  $("#importFile").onchange = e=>{
+    <div class="panel"><div class="pt">Sauvegarde dans un fichier</div><p class="muted ps">${cloud.user?"Tes recettes sont déjà sauvegardées en ligne. Tu peux aussi garder une copie dans un fichier.":"Tes recettes sont enregistrées sur cet appareil. Fais une sauvegarde de temps en temps, et surtout avant de changer de téléphone."}</p>
+      <div class="two"><button class="btn ghost" data-act="export">${ico("down",18)}Sauvegarder</button><button class="btn ghost" data-act="import">${ico("up",18)}Restaurer</button></div>
+      <input type="file" id="importFile" accept=".json,application/json" hidden></div>
+    <div class="panel"><div class="pt">En chiffres</div><div class="stats"><div><b>${state.recipes.length}</b><span>recettes</span></div><div><b>${state.recipes.filter(r=>r.fav).length}</b><span>favoris</span></div><div><b>${Object.values(state.weeks).reduce((n,w)=>n+Object.keys(w.plan||{}).length,0)}</b><span>repas prévus</span></div></div>
+      ${top.length?`<p class="muted ps" style="margin:10px 0 0">Les plus faites : ${top.map(r=>`<b style="color:var(--ink)">${esc(r.name)}</b> (${st[r.id].n})`).join(", ")}</p>`:""}</div>
+  </div>`;
+}
+function bindImport(){
+  const inp = $("#importFile"); if(!inp) return;
+  inp.onchange = e=>{
     const f = e.target.files[0]; if(!f) return;
     const rd = new FileReader();
     rd.onload = ()=>{
@@ -729,7 +809,8 @@ function openSettings(){
         const d = JSON.parse(rd.result);
         if(!Array.isArray(d.recipes)) throw 0;
         askConfirm(`Remplacer tes données par cette sauvegarde (${plural(d.recipes.length,"recette","recettes")}) ?`, "Restaurer", ()=>{
-          state = migrate(d); state.seenHint = true;
+          const keep = {lastBackup:state.lastBackup, installSnooze:state.installSnooze, cloudSnooze:state.cloudSnooze};
+          state = Object.assign(migrate(d), keep, {seenHint:true});
           save(); render(); toast("Sauvegarde restaurée");
         });
       }catch(err){ toast("Ce fichier n'est pas une sauvegarde valide"); }
@@ -898,7 +979,7 @@ function applyRemote(remote){
     state.recipes = Object.values(merged.recipes).sort((a,b)=>a.name.localeCompare(b.name,"fr"));
     state.weeks = merged.weeks; state.pantry = merged.pantry; state.rayonFix = merged.rayonFix; state.lastPers = merged.lastPers;
     saveLocal();
-    if(!$("#overlay") || !document.activeElement?.closest("#overlay")) render();
+    if(!document.activeElement?.matches?.("input, textarea, select")) render();
   }
   if(!same(merged, remote)) schedulePush();
 }
@@ -944,7 +1025,9 @@ function accountHtml(){
 }
 function refreshCloudUI(){
   const box = $("#accountBox"); if(box) box.innerHTML = accountHtml();
-  if(tab==="semaine" && !document.activeElement?.closest("#overlay, input, textarea")) render();
+  const typing = document.activeElement?.matches?.("input, textarea, select");
+  if(!typing && !$("#overlay") && (tab==="semaine" || tab==="compte")) render();
+  else { const n = document.querySelector('[data-tab="compte"] .ti'); if(n){ n.querySelector(".sdot")?.remove(); if(cloud.user) n.insertAdjacentHTML("beforeend", `<i class="sdot" style="background:${(STATUS[cloud.status]||STATUS.ok)[1]}"></i>`); } }
 }
 async function invite(){
   const link = inviteLink();
@@ -968,10 +1051,10 @@ document.addEventListener("click", e=>{
   const a = t.dataset.act;
   switch(a){
     case "close": closeModal(); break;
-    case "settings": openSettings(); break;
+    case "settings": tab = "compte"; render(); break;
     case "hideHint": state.seenHint = true; save(); render(); break;
     case "jump": document.getElementById("day-"+t.dataset.d)?.scrollIntoView({behavior:"smooth",block:"start"}); break;
-    case "clearWeek": closeModal(); askConfirm(`Vider le planning (${weekName().toLowerCase()}) ?`, "Vider", ()=>{ W().plan = {}; W().checked = {}; save(); render(); toast("Semaine vidée"); }); break;
+    case "clearWeek": closeModal(); askConfirm(`Vider le planning (${weekName().toLowerCase()}) ?`, "Vider", ()=>{ const b = snap(); W().plan = {}; W().checked = {}; save(); render(); toastUndo("Semaine vidée", b); }); break;
     case "slot": slotCtx = null; openSlot(+t.dataset.d, t.dataset.s); break;
     case "slotAll": slotCtx.showAll = t.dataset.v==="1"; slotCtx.q=""; openSlot(slotCtx.d, slotCtx.sk); break;
     case "pick": {
@@ -983,7 +1066,7 @@ document.addEventListener("click", e=>{
       const p = W().plan[slotCtx.key]; p.p = Math.max(1, p.p + (+t.dataset.v));
       state.lastPers[slotCtx.sk] = p.p; save(); render(); openSlot(slotCtx.d, slotCtx.sk); break;
     }
-    case "removeSlot": delete W().plan[slotCtx.key]; save(); closeModal(); render(); toast("Plat retiré"); break;
+    case "removeSlot": { const b = snap(); delete W().plan[slotCtx.key]; save(); closeModal(); render(); toastUndo("Plat retiré", b); break; }
     case "viewRecipe": viewRecipe(t.dataset.id); break;
     case "planIt": {
       const r = getRecipe(t.dataset.id); const d = +$("#planDay").value, k = $("#planSlot").value;
@@ -1001,17 +1084,17 @@ document.addEventListener("click", e=>{
     case "saveRecipe": saveRecipe(); break;
     case "delRecipe": {
       const r = getRecipe(edit.id);
-      askConfirm(`Supprimer « ${esc(r.name)} » ?`, "Supprimer", ()=>{
+      const b = snap(); askConfirm(`Supprimer « ${esc(r.name)} » ?`, "Supprimer", ()=>{
         state.recipes = state.recipes.filter(x=>x.id!==r.id);
         for(const w of Object.values(state.weeks)) for(const k in w.plan) if(w.plan[k].rid===r.id) delete w.plan[k];
-        save(); render(); toast("Recette supprimée");
+        save(); render(); toastUndo("Recette supprimée", b);
       }); break;
     }
     case "check": { const k=t.dataset.key; if(W().checked[k]) delete W().checked[k]; else W().checked[k]=true; save(); render(); break; }
     case "uncheckAll": W().checked = {}; W().extras.forEach(x=>x.done=false); save(); render(); break;
     case "addExtra": addExtra(); break;
     case "checkExtra": { const x=W().extras.find(x=>x.id===t.dataset.id); x.done=!x.done; save(); render(); break; }
-    case "delExtra": W().extras = W().extras.filter(x=>x.id!==t.dataset.id); save(); render(); break;
+    case "delExtra": { const b = snap(); W().extras = W().extras.filter(x=>x.id!==t.dataset.id); save(); render(); toastUndo("Article retiré", b); break; }
     case "share": shareList(); break;
     case "week": weekOffset += +t.dataset.v; render(); break;
     case "week0": weekOffset = 0; render(); break;
@@ -1037,6 +1120,24 @@ document.addEventListener("click", e=>{
     case "setRayon": state.rayonFix[t.dataset.nk] = t.dataset.r; save(); render(); closeModal(); toast(`Rangé dans ${t.dataset.r}`); break;
     case "delPantry": state.pantry = state.pantry.filter(p=>p!==t.dataset.nk); save(); $("#pantryBox").innerHTML = pantryHtml(); render(); break;
     case "addPantry": addPantry(); break;
+    case "fav": {
+      const r = getRecipe(t.dataset.id); r.fav = !r.fav; if(!r.fav) delete r.fav; save();
+      if(t.dataset.view) viewRecipe(r.id); render(); toast(r.fav ? "Ajoutée aux favoris" : "Retirée des favoris"); break;
+    }
+    case "viewPers": viewRecipe(t.dataset.id, +t.dataset.p); break;
+    case "dupRecipe": {
+      const o = getRecipe(t.dataset.id);
+      const c = JSON.parse(JSON.stringify(o)); c.id = uid(); c.createdAt = Date.now(); c.name = o.name + " (copie)"; delete c.fav;
+      state.recipes.push(c); save(); render(); openRecipe(c.id, false); toast("Copie créée, modifie-la"); break;
+    }
+    case "copyTo": {
+      const src = W().plan[slotCtx.key]; const k = t.dataset.day + "-" + slotCtx.sk; const o = W().plan[k];
+      if(o && o.rid===src.rid) delete W().plan[k]; else W().plan[k] = {rid:src.rid, p:src.p};
+      save(); render(); openSlot(slotCtx.d, slotCtx.sk); break;
+    }
+    case "clearSearch": recFilter.q = ""; render(); $("#recSearch")?.focus(); break;
+    case "resetFilters": recFilter = {q:"", cat:"Toutes", sort:recFilter.sort}; render(); break;
+    case "clearDoneExtras": { const b = snap(); W().extras = W().extras.filter(x=>!x.done); save(); render(); toastUndo("Ajouts cochés retirés", b); break; }
     case "signIn": signIn(); break;
     case "signOut": askConfirm("Se déconnecter ? Tes recettes restent sur ce téléphone, mais ne seront plus synchronisées.", "Se déconnecter", ()=>signOutCloud()); break;
     case "invite": invite(); break;
@@ -1051,6 +1152,9 @@ function addPantry(){
   if(!state.pantry.includes(v)) state.pantry.push(v);
   i.value = ""; save(); $("#pantryBox").innerHTML = pantryHtml(); render();
 }
+document.addEventListener("change", e=>{
+  if(e.target.id==="recSort"){ recFilter.sort = e.target.value; render(); }
+});
 document.addEventListener("input", e=>{
   if(e.target.id==="recSearch"){
     recFilter.q = e.target.value; const pos = e.target.selectionStart; render();
@@ -1067,7 +1171,7 @@ document.addEventListener("keydown", e=>{
     if(next) next.querySelector(".in").focus();
     else { $("#ings").insertAdjacentHTML("beforeend", ingRowHtml()); row.nextElementSibling.querySelector(".in").focus(); }
   }
-  if(e.key==="Escape") closeModal();
+  if(e.key==="Escape" && !$("#overlay")?.dataset.sticky) closeModal();
 });
 try{ if("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(()=>{}); }catch(e){}
 addEventListener("resize", ()=>document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px"));
