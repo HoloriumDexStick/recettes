@@ -170,6 +170,8 @@
   .tm.done{background:var(--tomato);color:#fff;animation:pulse 1s infinite}
   .tm button{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:color-mix(in srgb,currentColor 15%,transparent);color:inherit}
   @keyframes pulse{50%{transform:scale(1.05)}}
+  #gTimers{position:fixed;left:0;right:0;bottom:calc(78px + env(safe-area-inset-bottom));z-index:12;pointer-events:none}
+  #gTimers .tm-list{justify-content:center;pointer-events:auto}
   /* Impression */
   #print{display:none}
   @media print{
@@ -626,7 +628,7 @@ function banners(){
 }
 
 /* ================= Semaine ================= */
-function badgeOf(e){ return e.sp ? "" : e.left ? "Restes" : e.p + " pers."; }
+function badgeOf(e){ return e.sp ? "" : e.left ? "Restes" : (e.p || getRecipe(e.rid)?.portions || "?") + " pers."; }
 function mealHtml(i, s){
   const e = W().plan[i+"-"+s.k]; const x = entryOf(e);
   const a = `data-act="slot" data-d="${i}" data-s="${s.k}" style="${slotStyle(s)}"`;
@@ -766,7 +768,7 @@ function mergeUnits(items){
       out.q += target==="g" ? ml*d : target==="ml" ? ml : ml/15;
       i.from.forEach(f=>out.from.add(f));
     });
-    out.q = target==="g" ? Math.round(out.q/5)*5 || out.q : out.q;
+    if(target==="g" && out.q >= 50) out.q = Math.round(out.q/5)*5;
     items = items.filter(i=>!g.includes(i)); items.push(out);
   }
   return items;
@@ -892,8 +894,10 @@ function runIdeas(){
   DAYS.forEach((_,i)=>keys.forEach(k=>{
     const key = i+"-"+k; if(entryOf(W().plan[key])) return;
     const s = slotByKey(k); const all = recipesFor(s); if(!all.length) return;
+    const today = new Set(ALL_SLOTS.map(x=>W().plan[i+"-"+x.k]?.rid).filter(Boolean));
     const fresh = all.filter(r=>!used.has(r.id));
-    const r = pickWeighted(fresh.length ? fresh : all, st);
+    const notToday = all.filter(r=>!today.has(r.id));
+    const r = pickWeighted(fresh.length ? fresh : notToday.length ? notToday : all, st);
     used.add(r.id); W().plan[key] = {rid:r.id, p: state.lastPers[k] ?? r.portions}; n++;
   }));
   save(); closeModal(); render();
@@ -983,6 +987,7 @@ function saveRecipe(){
   const prep = parseInt($("#rPrep").value)||0, cook = parseInt($("#rCook").value)||0;
   const data = {name, cat:edit.cat, portions: parseInt($("#rPers").textContent)||1, notes:$("#rNotes").value.trim(), ingredients, prep, cook, tags:[...edit.tags]};
   let rid = edit.id;
+  if(edit.id && !getRecipe(edit.id)){ state.recipes.push({id:edit.id, createdAt:Date.now()}); }
   if(edit.id){ const r = getRecipe(edit.id); Object.assign(r, data); if(!prep) delete r.prep; if(!cook) delete r.cook; if(!r.tags.length) delete r.tags; toast("Recette modifiée"); }
   else {
     const r = {id:uid(), createdAt:Date.now(), ...data}; if(!prep) delete r.prep; if(!cook) delete r.cook; if(!r.tags.length) delete r.tags; state.recipes.push(r); rid = r.id;
@@ -1085,7 +1090,8 @@ try{
 function toRemote(s){
   return clone({recipes:Object.fromEntries(s.recipes.map(r=>[r.id,r])), weeks:s.weeks, pantry:s.pantry, rayonFix:s.rayonFix, lastPers:s.lastPers, slotsOn:s.slotsOn||{}});
 }
-const shapeOf = d => clone({recipes:d.recipes||{}, weeks:d.weeks||{}, pantry:d.pantry||[], rayonFix:d.rayonFix||{}, lastPers:d.lastPers||{}, slotsOn:d.slotsOn||{}});
+const cleanIds = o => Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>/^[a-z0-9]{4,40}$/i.test(k) && v && typeof v==="object" && v.id===k));
+const shapeOf = d => clone({recipes:cleanIds(d.recipes), weeks:d.weeks||{}, pantry:d.pantry||[], rayonFix:d.rayonFix||{}, lastPers:d.lastPers||{}, slotsOn:d.slotsOn||{}});
 
 function loadFb(){
   if(fb) return Promise.resolve(fb);
@@ -1095,7 +1101,10 @@ function loadFb(){
     import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-firestore.js`)
   ]).then(([app, A, F])=>{
     const a = app.initializeApp(FB_CFG);
-    fb = {A, F, auth:A.getAuth(a), db:F.getFirestore(a)};
+    let db;
+    try{ db = F.initializeFirestore(a, {localCache: F.persistentLocalCache({tabManager: F.persistentMultipleTabManager()})}); }
+    catch(e){ db = F.getFirestore(a); }
+    fb = {A, F, auth:A.getAuth(a), db};
     A.getRedirectResult(fb.auth).catch(e=>{ console.error("redirect", e.code, e.message); if(e.code && e.code!=="auth/no-auth-event") toast("Connexion impossible ("+e.code+")"); });
     A.onAuthStateChanged(fb.auth, u=>onUser(u).catch(e=>{ console.error(e); cloud.status="error"; refreshCloudUI(); }));
     return fb;
@@ -1126,17 +1135,17 @@ async function onUser(u){
   cloud.status = "sync"; refreshCloudUI();
   const {F, db} = fb;
   const uref = F.doc(db, "users", u.uid);
-  let hid = (await F.getDoc(uref)).data()?.hid || null;
+  const us = await F.getDoc(uref);
+  let hid = us.data()?.hid || null;
+  if(!hid && us.metadata.fromCache){ cloud.status = "offline"; refreshCloudUI(); return; }   // on réessaiera en ligne
   const join = pendingJoin();
   if(join && join !== hid){
     const ref = F.doc(db, "households", join);
-    const snap = await F.getDoc(ref).catch(()=>null);
-    if(snap && snap.exists()){
-      const m = snap.data().members || [];
-      if(!m.includes(u.uid)) await F.updateDoc(ref, {members:[...m, u.uid]});
-      hid = join; await F.setDoc(uref, {hid}); setBase(null);
-      toast("Carnet partagé rejoint");
-    } else toast("Ce lien d'invitation ne marche pas");
+    let ok = false;
+    try{ await F.updateDoc(ref, {members: F.arrayUnion(u.uid)}); ok = true; }
+    catch(e){ try{ ok = (await F.getDoc(ref)).exists(); }catch(_){} }   // déjà membre : la lecture passe
+    if(ok){ hid = join; await F.setDoc(uref, {hid}); setBase(null); toast("Carnet partagé rejoint"); }
+    else toast("Ce lien d'invitation ne marche pas");
     setPendingJoin(null);
   }
   if(!hid){
@@ -1215,7 +1224,7 @@ async function push(){
   catch(e){ console.error(e); cloud.status = "error"; }
   finally{ pushing = false; refreshCloudUI(); if(pushAgain){ pushAgain = false; schedulePush(); } }
 }
-addEventListener("online", ()=>{ if(cloud.hid){ cloud.status="sync"; refreshCloudUI(); schedulePush(); } });
+addEventListener("online", ()=>{ if(cloud.user && !cloud.hid){ onUser(cloud.user).catch(()=>{}); return; } if(cloud.hid){ cloud.status="sync"; refreshCloudUI(); schedulePush(); } });
 addEventListener("offline", ()=>{ if(cloud.hid){ cloud.status="offline"; refreshCloudUI(); } });
 
 const STATUS = {
@@ -1262,7 +1271,8 @@ const idb = (()=>{
   const tx = (mode, fn) => open().then(db=>new Promise((res, rej)=>{ const t = db.transaction("photos", mode); const q = fn(t.objectStore("photos")); t.oncomplete = ()=>res(q && q.result); t.onerror = ()=>rej(t.error); }));
   return {set:(k,v)=>tx("readwrite",s=>s.put(v,k)), del:k=>tx("readwrite",s=>s.delete(k)), keys:()=>tx("readonly",s=>s.getAllKeys()), all:()=>tx("readonly",s=>s.getAll())};
 })();
-const photoSrc = id => { const r = getRecipe(id); return r && r.photoV && photos[id] ? photos[id].d : ""; };
+const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const photoSrc = id => { const r = getRecipe(id); const p = photos[id]; return r && r.photoV && p && PHOTO_RE.test(p.d) ? p.d : ""; };
 const pendingPhotos = () => { try{ return JSON.parse(localStorage.getItem(PHOTO_PENDING)) || []; }catch(e){ return []; } };
 const setPendingPhotos = a => { try{ localStorage.setItem(PHOTO_PENDING, JSON.stringify([...new Set(a)])); }catch(e){} };
 async function loadPhotos(){
@@ -1279,6 +1289,10 @@ async function shrinkImage(file){
     while(d.length > 160000 && q > .35){ q -= .1; d = c.toDataURL("image/jpeg", q); }
     return d;
   } finally { URL.revokeObjectURL(url); }
+}
+function dropPhoto(rid){
+  delete photos[rid]; idb.del(rid).catch(()=>{});
+  if(cloud.hid && fb) fb.F.deleteDoc(fb.F.doc(fb.db, "households", cloud.hid, "photos", rid)).catch(()=>{});
 }
 async function savePhoto(rid, d){
   const r = getRecipe(rid); if(!r) return;
@@ -1351,12 +1365,13 @@ function parseRecipeText(text){
   lines.forEach((l, idx)=>{
     const f = flat(l);
     const pm = f.match(/pour\s+(\d+)\s*(personnes?|pers|parts?|portions?)/) || f.match(/^(\d+)\s*(personnes|parts|portions)/);
-    if(pm && !out.portions){ out.portions = +pm[1]; if(l.length < 40) return; }
+    const isHeader = f.length < 50 && /^(ingredients?|preparation|etapes?|instructions?|recette|methode|deroulement|realisation)\b/.test(f) && !/\d+\s*(min|h)\b/.test(f);
+    if(pm && !out.portions){ out.portions = +pm[1]; if(l.length < 40 && !isHeader) return; }
     if(/preparation\s*:?\s*\d/.test(f) && f.length < 60){ out.prep = parseDur(l) || out.prep; return; }
     if(/cuisson\s*:?\s*\d/.test(f) && f.length < 60){ out.cook = parseDur(l) || out.cook; return; }
     if(/^(temps total|total|difficulte|cout|budget|niveau)\b/.test(f) && f.length < 60) return;
-    if(f.length < 40 && /^ingredients?\b/.test(f)){ mode = "ing"; return; }
-    if(f.length < 40 && /^(preparation|etapes?|instructions?|recette|methode|deroulement|realisation)\b/.test(f)){ mode = "steps"; return; }
+    if(isHeader && /^ingredients?\b/.test(f)){ mode = "ing"; return; }
+    if(isHeader){ mode = "steps"; return; }
     if(!out.name && idx === 0 && !/^\d/.test(l) && l.length < 80){ out.name = l.replace(/^#+\s*/, ""); return; }
     const looksIng = /^\s*([-•*·▪●–]\s*)?(\d|½|¼|¾|⅓|⅔)/.test(l) && l.length < 90;
     if(mode === "ing" || (mode === "" && looksIng)){
@@ -1396,7 +1411,7 @@ function openCook(id, pers){
   document.body.style.overflow = "hidden";
   drawCook();
 }
-function closeCook(){ $("#cook")?.remove(); cookCtx = null; keepAwake(false); document.body.style.overflow = ""; }
+function closeCook(){ $("#cook")?.remove(); cookCtx = null; keepAwake(false); document.body.style.overflow = ""; tickTimers(); }
 function drawCook(){
   const el = $("#cook"); if(!el || !cookCtx) return;
   const r = getRecipe(cookCtx.id); const steps = splitSteps(r.notes); const n = steps.length;
@@ -1425,8 +1440,9 @@ function timersHtml(){
   if(!timers.length) return "";
   return `<div class="tm-list">${timers.map(t=>{ const left = Math.max(0, Math.round((t.end - Date.now())/1000)); const done = left===0; return `<div class="tm ${done?"done":""}">${ico("clock",16)}<b>${done?"Terminé !":`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`}</b><span>${esc(t.label)}</span><button data-act="stopTimer" data-id="${t.id}" aria-label="Arrêter">${ico("x",16)}</button></div>`; }).join("")}</div>`;
 }
-let tmTick = null;
+let tmTick = null, audioCtx = null;
 function startTimer(min, label){
+  try{ audioCtx ||= new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume?.(); }catch(e){}
   timers.push({id:uid(), end: Date.now() + min*60000, label: `${label} · ${fmtTime(min)}`, rang:false});
   if(!tmTick) tmTick = setInterval(tickTimers, 1000);
   tickTimers(); toast(`Minuteur lancé : ${fmtTime(min)}`);
@@ -1434,12 +1450,15 @@ function startTimer(min, label){
 function tickTimers(){
   timers.forEach(t=>{ if(!t.rang && Date.now() >= t.end){ t.rang = true; ring(); toast(`⏰ ${t.label} : terminé !`); } });
   const box = $("#ckTimers"); if(box) box.innerHTML = timersHtml();
+  let g = $("#gTimers");
+  if(!$("#cook") && timers.length){ if(!g){ g = document.createElement("div"); g.id = "gTimers"; document.body.appendChild(g); } g.innerHTML = timersHtml(); }
+  else g?.remove();
   if(!timers.length){ clearInterval(tmTick); tmTick = null; }
 }
 function ring(){
   try{ navigator.vibrate?.([400,150,400,150,400]); }catch(e){}
   try{
-    const a = new (window.AudioContext || window.webkitAudioContext)();
+    const a = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     [0, .45, .9].forEach(t0=>{ const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination);
       g.gain.setValueAtTime(.0001, a.currentTime+t0); g.gain.exponentialRampToValueAtTime(.3, a.currentTime+t0+.02); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime+t0+.35);
       o.start(a.currentTime+t0); o.stop(a.currentTime+t0+.4); });
@@ -1481,7 +1500,7 @@ document.addEventListener("click", e=>{
     case "slotAll": slotCtx.showAll = t.dataset.v==="1"; slotCtx.q=""; openSlot(slotCtx.d, slotCtx.sk); break;
     case "pick": {
       const r = getRecipe(t.dataset.id); const prev = W().plan[slotCtx.key];
-      W().plan[slotCtx.key] = {rid:r.id, p: prev ? prev.p : (state.lastPers[slotCtx.sk] ?? r.portions)};
+      W().plan[slotCtx.key] = {rid:r.id, p: prev && prev.p ? prev.p : (state.lastPers[slotCtx.sk] ?? r.portions)};
       save(); closeModal(); render(); toast(`${r.name} · ${DAYS[slotCtx.d]} ${slotByKey(slotCtx.sk).label.toLowerCase()}`); break;
     }
     case "pers": {
@@ -1493,7 +1512,7 @@ document.addEventListener("click", e=>{
     case "planIt": {
       const r = getRecipe(t.dataset.id); const d = +$("#planDay").value, k = $("#planSlot").value;
       const key = d+"-"+k, had = W().plan[key];
-      W().plan[key] = {rid:r.id, p: had ? had.p : (state.lastPers[k] ?? r.portions)};
+      W().plan[key] = {rid:r.id, p: had && had.p ? had.p : (state.lastPers[k] ?? r.portions)};
       save(); closeModal(); render(); toast(`Ajouté : ${DAYS[d]} ${slotByKey(k).label.toLowerCase()}`); break;
     }
     case "newRecipe": openRecipe(null, !!$("#slotList")); break;
@@ -1507,7 +1526,8 @@ document.addEventListener("click", e=>{
     case "delRecipe": {
       const r = getRecipe(edit.id);
       const b = snap(); askConfirm(`Supprimer « ${esc(r.name)} » ?`, "Supprimer", ()=>{
-        state.recipes = state.recipes.filter(x=>x.id!==r.id); savePhoto(r.id, null);
+        state.recipes = state.recipes.filter(x=>x.id!==r.id);
+        setTimeout(()=>{ if(!getRecipe(r.id)) dropPhoto(r.id); }, 8000);   // on attend la fin du « Annuler »
         for(const w of Object.values(state.weeks)) for(const k in w.plan) if(w.plan[k].rid===r.id) delete w.plan[k];
         save(); render(); toastUndo("Recette supprimée", b);
       }); break;
@@ -1567,7 +1587,7 @@ document.addEventListener("click", e=>{
     case "runIdeas": runIdeas(); break;
     case "pickLeft": {
       const r = getRecipe(t.dataset.id); const prev = W().plan[slotCtx.key];
-      W().plan[slotCtx.key] = {rid:r.id, p: prev ? prev.p : (state.lastPers[slotCtx.sk] ?? r.portions), left:true};
+      W().plan[slotCtx.key] = {rid:r.id, p: prev && prev.p ? prev.p : (state.lastPers[slotCtx.sk] ?? r.portions), left:true};
       save(); closeModal(); render(); toast(`Restes de ${r.name}`); break;
     }
     case "itemMenu": openItemMenu(t.dataset.key); break;
@@ -1586,8 +1606,8 @@ document.addEventListener("click", e=>{
     case "viewPers": viewRecipe(t.dataset.id, +t.dataset.p); break;
     case "dupRecipe": {
       const o = getRecipe(t.dataset.id);
-      const c = JSON.parse(JSON.stringify(o)); c.id = uid(); c.createdAt = Date.now(); c.name = o.name + " (copie)"; delete c.fav;
-      state.recipes.push(c); save(); render(); openRecipe(c.id, false); toast("Copie créée, modifie-la"); break;
+      const c = JSON.parse(JSON.stringify(o)); c.id = uid(); c.createdAt = Date.now(); c.name = o.name + " (copie)"; delete c.fav; delete c.photoV;
+      state.recipes.push(c); if(photoSrc(o.id)) savePhoto(c.id, photos[o.id].d); save(); render(); openRecipe(c.id, false); toast("Copie créée, modifie-la"); break;
     }
     case "copyTo": {
       const src = W().plan[slotCtx.key]; const k = t.dataset.day + "-" + slotCtx.sk; const o = W().plan[k];
