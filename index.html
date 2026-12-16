@@ -804,7 +804,7 @@ function loadFb(){
   ]).then(([app, A, F])=>{
     const a = app.initializeApp(FB_CFG);
     fb = {A, F, auth:A.getAuth(a), db:F.getFirestore(a)};
-    A.getRedirectResult(fb.auth).catch(()=>{});
+    A.getRedirectResult(fb.auth).catch(e=>{ console.error("redirect", e.code, e.message); if(e.code && e.code!=="auth/no-auth-event") toast("Connexion impossible ("+e.code+")"); });
     A.onAuthStateChanged(fb.auth, u=>onUser(u).catch(e=>{ console.error(e); cloud.status="error"; refreshCloudUI(); }));
     return fb;
   }).catch(e=>{ fbLoading = null; cloud.status = "offline"; refreshCloudUI(); throw e; });
@@ -816,7 +816,7 @@ async function signIn(){
   p.setCustomParameters({prompt:"select_account"});
   try{ await fb.A.signInWithPopup(fb.auth, p); }
   catch(e){
-    if(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/web-storage-unsupported"].includes(e.code)) await fb.A.signInWithRedirect(fb.auth, p);
+    if(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/web-storage-unsupported"].includes(e.code)){ try{ localStorage.setItem(FLAG,"1"); }catch(_){} await fb.A.signInWithRedirect(fb.auth, p); }
     else if(!["auth/popup-closed-by-user","auth/cancelled-popup-request"].includes(e.code)) toast("Connexion impossible, réessaie");
   }
 }
