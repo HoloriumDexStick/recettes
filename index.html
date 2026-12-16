@@ -62,6 +62,16 @@
     .cell .name{font-size:13.5px}
   }
   .days{display:grid;gap:12px}
+  .plan{display:none}
+  @media(min-width:760px){.plan{display:grid}.days.mobile{display:none}}
+  .meals{display:grid;gap:6px}
+  .meal{display:flex;align-items:center;gap:10px;width:100%;border:1.5px dashed var(--line);background:#fffdfb;border-radius:12px;padding:10px 12px;text-align:left;min-height:48px}
+  .meal .lab{flex:none;width:96px;font-size:13px;color:var(--muted)}
+  .meal .name{flex:1;font-weight:600;font-size:15px;line-height:1.25}
+  .meal .add{flex:1;color:var(--muted);font-size:14px}
+  .meal .pers{flex:none;font-size:12px;color:var(--muted)}
+  .meal.filled{border:1.5px solid transparent;background:var(--accent-soft)}
+  .meal.filled.pat{background:#f6e6f3}
   .day{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px}
   .day.today{outline:2px solid var(--accent)}
   .day h3{margin:0 0 10px;font-size:16px;display:flex;justify-content:space-between}
@@ -220,6 +230,20 @@ function renderWeek(){
         h += `<button class="cell ${i===today?"today":""}" ${pos} aria-label="${d} ${s.label} : choisir un plat"><span class="add">+</span></button>`;
       }
     });
+  });
+  h += `</div>`;
+  // Version téléphone : une carte par jour, une ligne par repas
+  h += `<div class="days mobile">`;
+  DAYS.forEach((d,i)=>{
+    h += `<div class="day ${i===today?"today":""}"><h3>${d}${i===today?"<em>Aujourd'hui</em>":""}</h3><div class="meals">`;
+    SLOTS.forEach(s=>{
+      const e = state.plan[i+"-"+s.k]; const r = e && getRecipe(e.rid);
+      const attrs = `data-act="slot" data-d="${i}" data-s="${s.k}"`;
+      h += r
+        ? `<button class="meal filled ${s.k==="patisserie"?"pat":""}" ${attrs}><span class="lab">${s.icon} ${s.label}</span><span class="name">${esc(r.name)}</span><span class="pers">👤 ${e.p}</span></button>`
+        : `<button class="meal" ${attrs}><span class="lab">${s.icon} ${s.label}</span><span class="add">+ Choisir</span></button>`;
+    });
+    h += `</div></div>`;
   });
   return h + `</div>`;
 }
