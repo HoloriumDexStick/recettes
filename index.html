@@ -37,6 +37,30 @@
   .btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
   .btn.danger{background:#fff;color:#c0392b;border:1px solid #f0c9c2}
   .btn.block{width:100%}
+  .plan{display:grid;gap:5px;grid-template-columns:50px repeat(4,minmax(0,1fr));background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:8px}
+  .plan>*{grid-row:calc(var(--d) + 2);grid-column:calc(var(--s) + 2)}
+  .plan .corner{grid-row:1;grid-column:1}
+  .plan .dh{grid-row:calc(var(--d) + 2);grid-column:1}
+  .plan .sh{grid-row:1;grid-column:calc(var(--s) + 2)}
+  .sh{text-align:center;font-size:12px;font-weight:600;color:var(--muted);padding:4px 0 6px;line-height:1.2}
+  .sh i{display:block;font-style:normal;font-size:18px}
+  .dh{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;border-radius:10px}
+  .dh.today{background:var(--accent);color:#fff}
+  .cell{border:1.5px dashed var(--line);background:#fffdfb;border-radius:10px;padding:6px;min-height:66px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:3px}
+  .cell.today{background:#fff4ee}
+  .cell .name{font-weight:600;font-size:12.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
+  .cell .pers{font-size:11px;color:var(--muted)}
+  .cell .add{color:#cbbcae;font-size:20px;line-height:1}
+  .cell.filled{border:1.5px solid transparent;background:var(--accent-soft)}
+  .cell.filled.pat{background:#f6e6f3}
+  @media(min-width:760px){
+    .plan{grid-template-columns:92px repeat(7,minmax(0,1fr));gap:6px;padding:12px}
+    .plan>*{grid-row:calc(var(--s) + 2);grid-column:calc(var(--d) + 2)}
+    .plan .dh{grid-row:1;grid-column:calc(var(--d) + 2);padding:8px 0}
+    .plan .sh{grid-row:calc(var(--s) + 2);grid-column:1;display:flex;flex-direction:column;justify-content:center}
+    .cell{min-height:92px}
+    .cell .name{font-size:13.5px}
+  }
   .days{display:grid;gap:12px}
   .day{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px}
   .day.today{outline:2px solid var(--accent)}
@@ -183,18 +207,19 @@ function renderWeek(){
     h += `<div class="hint"><b>Bienvenue !</b> Touche une case pour choisir un plat. Ajoute tes plats dans <b>Recettes</b>, et la liste se fait toute seule dans <b>Courses</b>. J'ai mis 3 recettes d'exemple, tu peux les modifier ou les supprimer. <button class="link" data-act="hideHint">OK, compris</button></div>`;
   }
   h += `<div class="row between" style="margin-bottom:10px"><span class="muted small">${count} repas prévu${count>1?"s":""}</span>${count?`<button class="link" data-act="clearWeek">Vider la semaine</button>`:""}</div>`;
-  h += `<div class="days">`;
+  h += `<div class="plan"><div class="corner"></div>`;
+  SLOTS.forEach((s,j)=>{ h += `<div class="sh" style="--s:${j}"><i>${s.icon}</i>${s.label}</div>`; });
   DAYS.forEach((d,i)=>{
-    h += `<div class="day ${i===today?"today":""}"><h3>${d}${i===today?"<em>Aujourd'hui</em>":""}</h3><div class="slots">`;
-    SLOTS.forEach(s=>{
+    h += `<div class="dh ${i===today?"today":""}" style="--d:${i}" title="${d}">${d.slice(0,3)}</div>`;
+    SLOTS.forEach((s,j)=>{
       const e = state.plan[i+"-"+s.k]; const r = e && getRecipe(e.rid);
+      const pos = `style="--d:${i};--s:${j}" data-act="slot" data-d="${i}" data-s="${s.k}"`;
       if(r){
-        h += `<button class="slot filled" data-act="slot" data-d="${i}" data-s="${s.k}"><span class="lab">${s.icon} ${s.label}</span><span class="name">${esc(r.name)}</span><span class="pers">👤 ${e.p}</span></button>`;
+        h += `<button class="cell filled ${s.k==="patisserie"?"pat":""}" ${pos} aria-label="${d} ${s.label} : ${esc(r.name)}"><span class="name">${esc(r.name)}</span><span class="pers">👤 ${e.p}</span></button>`;
       } else {
-        h += `<button class="slot" data-act="slot" data-d="${i}" data-s="${s.k}"><span class="lab">${s.icon} ${s.label}</span><span class="add">+ Choisir</span></button>`;
+        h += `<button class="cell ${i===today?"today":""}" ${pos} aria-label="${d} ${s.label} : choisir un plat"><span class="add">+</span></button>`;
       }
     });
-    h += `</div></div>`;
   });
   return h + `</div>`;
 }
