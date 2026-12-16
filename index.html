@@ -246,7 +246,7 @@
 <nav class="tabs" id="tabs"></nav>
 <div class="toast" id="toast" role="status"></div>
 
-<script>
+<script type="module">
 {
 /* ================= Icônes ================= */
 const ICONS = {
@@ -271,6 +271,7 @@ const ICONS = {
   up:'<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
   edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
   left:'<path d="m15 5-7 7 7 7"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   right:'<path d="m9 5 7 7-7 7"/>',
   phone:'<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18h2"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
@@ -365,8 +366,10 @@ function save(){
     const empty = !Object.keys(w.plan||{}).length && !(w.extras||[]).length;
     if(old || (empty && k!==wkey(curMonday()))) delete state.weeks[k];
   }
-  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+  saveLocal();
+  try{ if(cloud.hid) schedulePush(); }catch(e){}   // (pas encore prêt au tout premier chargement)
 }
+function saveLocal(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
 let state = migrate(load() || seed());
 save();
 try{ navigator.storage?.persist?.(); }catch(e){}
@@ -442,7 +445,7 @@ function render(){
   if(tab==="semaine" && !didAutoScroll){
     didAutoScroll = true;
     const t = todayIdx();
-    if(t>0 && weekOffset===0 && innerWidth<760) requestAnimationFrame(()=>document.getElementById("day-"+t)?.scrollIntoView({behavior:"instant",block:"start"}));
+    if(t>0 && weekOffset===0 && innerWidth<760 && !document.querySelector("#main .banner, #main .hint")) requestAnimationFrame(()=>document.getElementById("day-"+t)?.scrollIntoView({behavior:"instant",block:"start"}));
   }
 }
 
@@ -455,6 +458,13 @@ function weekNav(){
 function banners(){
   let h = "";
   const now = Date.now();
+  if(pendingJoin() && !cloud.user){
+    h += `<div class="banner"><div class="bt">${ico("user")}<b>On t'invite à partager un carnet de recettes</b></div><p>Connecte-toi avec Google pour le rejoindre. Tes recettes actuelles y seront ajoutées.</p>
+      <div class="ba"><button class="btn sm" data-act="signIn">Se connecter avec Google</button><button class="btn ghost sm" data-act="cancelJoin">Non merci</button></div></div>`;
+  } else if(!cloud.user && (cloud.ready || !wasSignedIn()) && !(state.cloudSnooze > now)){
+    h += `<div class="banner"><div class="bt">${ico("user")}<b>Sauvegarde tes recettes en ligne</b></div><p>Connecte-toi avec Google pour ne jamais les perdre, les retrouver sur tous tes appareils et partager le carnet.</p>
+      <div class="ba"><button class="btn sm" data-act="signIn">Se connecter avec Google</button><button class="btn ghost sm" data-act="snoozeCloud">Plus tard</button></div></div>`;
+  }
   if(!standalone() && !(state.installSnooze > now) && (deferredPrompt || isIOS || isAndroid)){
     const how = deferredPrompt ? "" : isIOS
       ? `<br><b>Dans Safari :</b> touche le bouton Partager (le carré avec une flèche), puis « Sur l'écran d'accueil ».`
@@ -464,7 +474,7 @@ function banners(){
   }
   const last = state.lastBackup || state.createdAt;
   const days = Math.floor((now - last) / 864e5);
-  if(state.recipes.length && days >= 21 && !(state.backupSnooze > now)){
+  if(!cloud.user && state.recipes.length && days >= 21 && !(state.backupSnooze > now)){
     h += `<div class="banner"><div class="bt">${ico("down")}<b>Pense à sauvegarder tes recettes</b></div><p>${state.lastBackup?`Dernière sauvegarde il y a ${days} jours.`:"Tu n'as encore jamais fait de sauvegarde."} Garde le fichier quelque part (mail, Drive…) pour ne jamais perdre ton carnet.</p>
       <div class="ba"><button class="btn sm" data-act="export">Sauvegarder</button><button class="btn ghost sm" data-act="snoozeBackup">Plus tard</button></div></div>`;
   }
@@ -702,7 +712,8 @@ function saveRecipe(){
 
 /* --- Réglages / sauvegarde --- */
 function openSettings(){
-  const body = `<div class="panel"><div style="font-weight:700;font-size:16px">Sauvegarde</div><p class="muted" style="font-size:14px;margin:6px 0 12px">Tes recettes sont enregistrées sur cet appareil. Fais une sauvegarde de temps en temps, et surtout avant de changer de téléphone.</p>
+  const body = `<div class="panel" id="accountBox">${accountHtml()}</div>
+    <div class="panel" style="margin-top:10px"><div style="font-weight:700;font-size:16px">Sauvegarde dans un fichier</div><p class="muted" style="font-size:14px;margin:6px 0 12px">${cloud.user?"Tes recettes sont déjà sauvegardées en ligne. Tu peux aussi garder une copie dans un fichier.":"Tes recettes sont enregistrées sur cet appareil. Fais une sauvegarde de temps en temps, et surtout avant de changer de téléphone."}</p>
       <div class="two"><button class="btn" data-act="export">${ico("down",18)}Sauvegarder</button><button class="btn ghost" data-act="import">${ico("up",18)}Restaurer</button></div>
       <input type="file" id="importFile" accept=".json,application/json" hidden></div>
     <div class="panel" style="margin-top:10px"><div style="font-weight:700;font-size:16px">Toujours à la maison</div><p class="muted" style="font-size:14px;margin:6px 0 10px">Ces ingrédients ne sont jamais ajoutés aux courses.</p><div id="pantryBox">${pantryHtml()}</div>
@@ -751,6 +762,199 @@ async function shareList(){
   try{ await navigator.clipboard.writeText(text); toast("Liste copiée"); }
   catch(e){ openModal({title:"Ta liste", body:`<textarea class="inp" style="min-height:300px">${esc(text)}</textarea>`}); }
 }
+
+/* ================= Compte & synchronisation (Firebase) ================= */
+const FB_CFG = {
+  apiKey: "AIzaSyA1bBg4P9or4zp8FTpa-bJyDzBSsCRErDo",
+  authDomain: "recettes-fb2aa.firebaseapp.com",
+  projectId: "recettes-fb2aa",
+  storageBucket: "recettes-fb2aa.firebasestorage.app",
+  messagingSenderId: "105652604828",
+  appId: "1:105652604828:web:280df515519dac8d8e0259"
+};
+const FBV = "13.4.0";
+const FLAG = "mes-recettes-cloud", SYNC_KEY = "mes-recettes-sync", JOIN_KEY = "mes-recettes-join";
+let fb = null, fbLoading = null;
+const cloud = {user:null, hid:null, status:"off", members:[], unsub:null, ready:false};
+const clone = x => JSON.parse(JSON.stringify(x ?? null));
+const same = (a,b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+let base = (()=>{ try{ return JSON.parse(localStorage.getItem(SYNC_KEY)); }catch(e){ return null; } })();
+function setBase(b){ base = b; try{ localStorage.setItem(SYNC_KEY, JSON.stringify(b)); }catch(e){} }
+const pendingJoin = () => { try{ return localStorage.getItem(JOIN_KEY); }catch(e){ return null; } };
+const setPendingJoin = v => { try{ v ? localStorage.setItem(JOIN_KEY, v) : localStorage.removeItem(JOIN_KEY); }catch(e){} };
+const wasSignedIn = () => { try{ return localStorage.getItem(FLAG)==="1"; }catch(e){ return false; } };
+
+// Lien d'invitation : ?join=IDENTIFIANT
+try{
+  const j = new URLSearchParams(location.search).get("join");
+  if(j && /^[A-Za-z0-9]{10,40}$/.test(j)){ setPendingJoin(j); history.replaceState(null, "", location.pathname); }
+}catch(e){}
+
+function toRemote(s){
+  return clone({recipes:Object.fromEntries(s.recipes.map(r=>[r.id,r])), weeks:s.weeks, pantry:s.pantry, rayonFix:s.rayonFix, lastPers:s.lastPers});
+}
+const shapeOf = d => clone({recipes:d.recipes||{}, weeks:d.weeks||{}, pantry:d.pantry||[], rayonFix:d.rayonFix||{}, lastPers:d.lastPers||{}});
+
+function loadFb(){
+  if(fb) return Promise.resolve(fb);
+  return fbLoading ||= Promise.all([
+    import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-app.js`),
+    import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-auth.js`),
+    import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-firestore.js`)
+  ]).then(([app, A, F])=>{
+    const a = app.initializeApp(FB_CFG);
+    fb = {A, F, auth:A.getAuth(a), db:F.getFirestore(a)};
+    A.getRedirectResult(fb.auth).catch(()=>{});
+    A.onAuthStateChanged(fb.auth, u=>onUser(u).catch(e=>{ console.error(e); cloud.status="error"; refreshCloudUI(); }));
+    return fb;
+  }).catch(e=>{ fbLoading = null; cloud.status = "offline"; refreshCloudUI(); throw e; });
+}
+
+async function signIn(){
+  try{ await loadFb(); }catch(e){ toast("Pas de connexion internet"); return; }
+  const p = new fb.A.GoogleAuthProvider();
+  p.setCustomParameters({prompt:"select_account"});
+  try{ await fb.A.signInWithPopup(fb.auth, p); }
+  catch(e){
+    if(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/web-storage-unsupported"].includes(e.code)) await fb.A.signInWithRedirect(fb.auth, p);
+    else if(!["auth/popup-closed-by-user","auth/cancelled-popup-request"].includes(e.code)) toast("Connexion impossible, réessaie");
+  }
+}
+async function signOutCloud(){
+  cloud.unsub?.(); cloud.unsub = null;
+  try{ localStorage.removeItem(FLAG); }catch(e){}
+  setBase(null);
+  if(fb) await fb.A.signOut(fb.auth);
+}
+
+async function onUser(u){
+  cloud.user = u; cloud.ready = true;
+  if(!u){ cloud.unsub?.(); cloud.unsub=null; cloud.hid=null; cloud.status="off"; refreshCloudUI(); return; }
+  try{ localStorage.setItem(FLAG,"1"); }catch(e){}
+  cloud.status = "sync"; refreshCloudUI();
+  const {F, db} = fb;
+  const uref = F.doc(db, "users", u.uid);
+  let hid = (await F.getDoc(uref)).data()?.hid || null;
+  const join = pendingJoin();
+  if(join && join !== hid){
+    const ref = F.doc(db, "households", join);
+    const snap = await F.getDoc(ref).catch(()=>null);
+    if(snap && snap.exists()){
+      const m = snap.data().members || [];
+      if(!m.includes(u.uid)) await F.updateDoc(ref, {members:[...m, u.uid]});
+      hid = join; await F.setDoc(uref, {hid}); setBase(null);
+      toast("Carnet partagé rejoint");
+    } else toast("Ce lien d'invitation ne marche pas");
+    setPendingJoin(null);
+  }
+  if(!hid){
+    const ref = F.doc(F.collection(db, "households"));
+    const data = toRemote(state);
+    await F.setDoc(ref, {members:[u.uid], ...data, updatedAt:F.serverTimestamp()});
+    hid = ref.id; await F.setDoc(uref, {hid});
+    setBase({hid, data});
+  }
+  if(base && base.hid !== hid) setBase(null);
+  cloud.hid = hid;
+  cloud.unsub?.();
+  cloud.unsub = F.onSnapshot(F.doc(db, "households", hid), snap=>{
+    if(!snap.exists() || snap.metadata.hasPendingWrites) return;
+    const d = snap.data();
+    cloud.members = d.members || [];
+    applyRemote(shapeOf(d));
+    cloud.status = navigator.onLine ? "ok" : "offline";
+    refreshCloudUI();
+  }, err=>{ console.error(err); cloud.status = "error"; refreshCloudUI(); });
+}
+
+// Fusionne ce qui vient du serveur avec les changements locaux pas encore envoyés
+function applyRemote(remote){
+  const local = toRemote(state);
+  const first = !(base && base.hid === cloud.hid);
+  const b = first ? null : base.data;
+  const merged = clone(remote);
+  for(const m of ["recipes","weeks"]){
+    const ids = new Set([...Object.keys(local[m]||{}), ...Object.keys(b ? b[m]||{} : {})]);
+    for(const id of ids){
+      const l = local[m]?.[id], bb = b ? b[m]?.[id] : undefined;
+      if(same(l, bb)) continue;                       // pas de changement local
+      if(l === undefined){ if(b) delete merged[m][id]; continue; }
+      if(first && m==="weeks" && merged.weeks[id]){   // première synchro : on additionne les deux plannings
+        const r = merged.weeks[id];
+        const ex = [...(r.extras||[])]; (l.extras||[]).forEach(x=>{ if(!ex.some(y=>y.id===x.id)) ex.push(x); });
+        merged.weeks[id] = {plan:{...r.plan, ...l.plan}, checked:{...r.checked, ...l.checked}, extras:ex};
+      } else merged[m][id] = l;
+    }
+  }
+  if(first){
+    merged.pantry = [...new Set([...(remote.pantry||[]), ...(local.pantry||[])])];
+    merged.rayonFix = {...remote.rayonFix, ...local.rayonFix};
+    merged.lastPers = {...remote.lastPers, ...local.lastPers};
+  } else {
+    for(const k of ["pantry","rayonFix","lastPers"]) if(!same(local[k], b[k])) merged[k] = local[k];
+  }
+  setBase({hid:cloud.hid, data:remote});
+  if(!same(merged, local)){
+    state.recipes = Object.values(merged.recipes).sort((a,b)=>a.name.localeCompare(b.name,"fr"));
+    state.weeks = merged.weeks; state.pantry = merged.pantry; state.rayonFix = merged.rayonFix; state.lastPers = merged.lastPers;
+    saveLocal();
+    if(!$("#overlay") || !document.activeElement?.closest("#overlay")) render();
+  }
+  if(!same(merged, remote)) schedulePush();
+}
+
+let pushTimer = null, pushing = false, pushAgain = false;
+function schedulePush(){ if(!cloud.hid) return; clearTimeout(pushTimer); pushTimer = setTimeout(push, 700); }
+async function push(){
+  if(!cloud.hid || !fb || !base || base.hid !== cloud.hid) return;
+  if(pushing){ pushAgain = true; return; }
+  const local = toRemote(state), b = base.data, F = fb.F, up = {};
+  for(const m of ["recipes","weeks"]){
+    const ids = new Set([...Object.keys(local[m]||{}), ...Object.keys(b[m]||{})]);
+    for(const id of ids) if(!same(local[m][id], b[m]?.[id])) up[`${m}.${id}`] = local[m][id] === undefined ? F.deleteField() : local[m][id];
+  }
+  for(const k of ["pantry","rayonFix","lastPers"]) if(!same(local[k], b[k])) up[k] = local[k];
+  if(!Object.keys(up).length) return;
+  up.updatedAt = F.serverTimestamp();
+  pushing = true; cloud.status = navigator.onLine ? "sync" : "offline"; refreshCloudUI();
+  try{ await F.updateDoc(F.doc(fb.db, "households", cloud.hid), up); setBase({hid:cloud.hid, data:local}); cloud.status = "ok"; }
+  catch(e){ console.error(e); cloud.status = "error"; }
+  finally{ pushing = false; refreshCloudUI(); if(pushAgain){ pushAgain = false; schedulePush(); } }
+}
+addEventListener("online", ()=>{ if(cloud.hid){ cloud.status="sync"; refreshCloudUI(); schedulePush(); } });
+addEventListener("offline", ()=>{ if(cloud.hid){ cloud.status="offline"; refreshCloudUI(); } });
+
+const STATUS = {
+  ok:["Synchronisé","var(--herb)"], sync:["Synchronisation…","#c98a06"], offline:["Hors ligne : ce sera envoyé au retour du réseau","#c98a06"],
+  error:["Problème de synchronisation, réessaie plus tard","#b8321c"], off:["Non connecté","var(--muted)"]
+};
+const inviteLink = () => `${location.origin}${location.pathname}?join=${cloud.hid}`;
+function accountHtml(){
+  if(!cloud.user){
+    return `<div style="font-weight:700;font-size:16px">Compte</div><p class="muted" style="font-size:14px;margin:6px 0 12px">Connecte-toi avec Google : tes recettes sont sauvegardées en ligne, tu les retrouves sur tous tes appareils et tu peux partager le carnet avec quelqu'un.</p>
+      <button class="btn" style="width:100%" data-act="signIn">${ico("user",18)}Se connecter avec Google</button>`;
+  }
+  const [txt, col] = STATUS[cloud.status] || STATUS.ok;
+  const n = cloud.members.length;
+  return `<div style="font-weight:700;font-size:16px">Compte</div>
+    <p style="font-size:14px;margin:6px 0 2px">Connecté : <b>${esc(cloud.user.email || cloud.user.displayName || "")}</b></p>
+    <p style="font-size:14px;margin:0 0 12px;color:${col};font-weight:600">● ${txt}</p>
+    <p class="muted" style="font-size:14px;margin:0 0 8px">${n>1 ? `Carnet partagé entre ${n} personnes.` : "Pour partager ce carnet (recettes, planning et courses), envoie ce lien à l'autre personne :"}</p>
+    <div class="two"><button class="btn" data-act="invite">${ico("share",18)}Inviter</button><button class="btn ghost" data-act="signOut">Se déconnecter</button></div>`;
+}
+function refreshCloudUI(){
+  const box = $("#accountBox"); if(box) box.innerHTML = accountHtml();
+  if(tab==="semaine" && !document.activeElement?.closest("#overlay, input, textarea")) render();
+}
+async function invite(){
+  const link = inviteLink();
+  const text = `Rejoins mon carnet de recettes : ${link}`;
+  try{ if(navigator.share){ await navigator.share({title:"Mes recettes", text, url:link}); return; } }catch(e){ if(e && e.name==="AbortError") return; }
+  try{ await navigator.clipboard.writeText(link); toast("Lien d'invitation copié"); }
+  catch(e){ openModal({title:"Lien d'invitation", body:`<p class="muted" style="font-size:14px">Copie ce lien et envoie-le :</p><textarea class="inp" style="min-height:90px">${esc(link)}</textarea>`}); }
+}
+
+if(wasSignedIn() || pendingJoin()) loadFb().catch(()=>{});
 
 /* ================= Événements ================= */
 function addExtra(){
@@ -833,6 +1037,11 @@ document.addEventListener("click", e=>{
     case "setRayon": state.rayonFix[t.dataset.nk] = t.dataset.r; save(); render(); closeModal(); toast(`Rangé dans ${t.dataset.r}`); break;
     case "delPantry": state.pantry = state.pantry.filter(p=>p!==t.dataset.nk); save(); $("#pantryBox").innerHTML = pantryHtml(); render(); break;
     case "addPantry": addPantry(); break;
+    case "signIn": signIn(); break;
+    case "signOut": askConfirm("Se déconnecter ? Tes recettes restent sur ce téléphone, mais ne seront plus synchronisées.", "Se déconnecter", ()=>signOutCloud()); break;
+    case "invite": invite(); break;
+    case "cancelJoin": setPendingJoin(null); render(); break;
+    case "snoozeCloud": state.cloudSnooze = Date.now() + 14*864e5; saveLocal(); render(); break;
     case "export": exportData(); break;
     case "import": $("#importFile").click(); break;
   }
