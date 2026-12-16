@@ -40,8 +40,10 @@
   nav.tabs button.on{color:var(--tomato);background:var(--tomato-s)}
 
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:14px;padding:12px 18px;min-height:46px;background:var(--tomato);color:#fff;font-weight:700}
-  .btn.ghost{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
-  .btn.danger{background:var(--card);color:#b8321c;box-shadow:inset 0 0 0 1.5px #f2c7bd}
+  .btn.ghost{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px #d9ccbc}
+  .btn:active{transform:scale(.97)}
+  .cur-card .btn.danger{background:var(--card)}
+  .btn.danger{background:#fde4dc;color:#b8321c;box-shadow:inset 0 0 0 1.5px #f0b5a6}
   .btn.sm{min-height:40px;padding:8px 14px;font-size:14px}
   .link{color:var(--tomato);font-weight:700;font-size:14px;padding:8px 2px;min-height:40px}
   .muted{color:var(--muted)}
@@ -458,13 +460,13 @@ function banners(){
       ? `<br><b>Dans Safari :</b> touche le bouton Partager (le carré avec une flèche), puis « Sur l'écran d'accueil ».`
       : `<br><b>Dans le navigateur :</b> ouvre le menu (⋮ ou ≡), puis « Installer l'application » ou « Ajouter à → Écran d'accueil ».`;
     h += `<div class="banner"><div class="bt">${ico("phone")}<b>Installe l'appli sur ton téléphone</b></div><p>Elle aura sa propre icône, marchera sans réseau au magasin, et tes recettes seront mieux protégées.${how}</p>
-      <div class="ba">${deferredPrompt?`<button class="btn sm" data-act="install">Installer</button>`:""}<button class="link" data-act="snoozeInstall">Plus tard</button></div></div>`;
+      <div class="ba">${deferredPrompt?`<button class="btn sm" data-act="install">Installer</button>`:""}<button class="btn ghost sm" data-act="snoozeInstall">Plus tard</button></div></div>`;
   }
   const last = state.lastBackup || state.createdAt;
   const days = Math.floor((now - last) / 864e5);
   if(state.recipes.length && days >= 21 && !(state.backupSnooze > now)){
     h += `<div class="banner"><div class="bt">${ico("down")}<b>Pense à sauvegarder tes recettes</b></div><p>${state.lastBackup?`Dernière sauvegarde il y a ${days} jours.`:"Tu n'as encore jamais fait de sauvegarde."} Garde le fichier quelque part (mail, Drive…) pour ne jamais perdre ton carnet.</p>
-      <div class="ba"><button class="btn sm" data-act="export">Sauvegarder</button><button class="link" data-act="snoozeBackup">Plus tard</button></div></div>`;
+      <div class="ba"><button class="btn sm" data-act="export">Sauvegarder</button><button class="btn ghost sm" data-act="snoozeBackup">Plus tard</button></div></div>`;
   }
   return h;
 }
@@ -481,7 +483,7 @@ function renderWeek(){
   const today = weekOffset===0 ? todayIdx() : -1;
   let h = "";
   if(!state.seenHint){
-    h += `<div class="hint"><h4>Bienvenue dans ta cuisine 👋</h4>Touche un repas pour choisir un plat. Tes plats se rangent dans <b>Recettes</b>, et la liste se remplit toute seule dans <b>Courses</b>. Trois recettes d'exemple sont là pour essayer : modifie-les ou supprime-les.<br><button class="link" data-act="hideHint">C'est parti</button></div>`;
+    h += `<div class="hint"><h4>Bienvenue dans ta cuisine 👋</h4>Touche un repas pour choisir un plat. Tes plats se rangent dans <b>Recettes</b>, et la liste se remplit toute seule dans <b>Courses</b>. Trois recettes d'exemple sont là pour essayer : modifie-les ou supprime-les.<br><button class="btn sm" style="margin-top:10px" data-act="hideHint">C'est parti</button></div>`;
   }
   h += banners();
   h += weekNav();
@@ -510,7 +512,7 @@ function renderWeek(){
     });
   });
   h += `</div>`;
-  if(plannedHere) h += `<div style="text-align:center;margin-top:14px"><button class="link" data-act="clearWeek">Vider cette semaine</button></div>`;
+  if(plannedHere) h += `<div style="text-align:center;margin-top:16px"><button class="btn ghost sm" data-act="clearWeek">${ico("trash",18)}Vider cette semaine</button></div>`;
   return h;
 }
 
@@ -561,7 +563,7 @@ function renderShopping(all){
   h += `<div class="addbar"><label class="search">${ico("plus")}<input id="extraInput" placeholder="Ajouter autre chose (ex : éponges)" autocomplete="off" enterkeyhint="done"></label><button class="btn" data-act="addExtra" aria-label="Ajouter">${ico("check")}</button></div>`;
   if(!total && !pantry.length) return h + `<div class="empty"><b>Ta liste est vide.</b><br>Choisis des plats dans <b>Semaine</b> : les ingrédients arrivent ici automatiquement, additionnés et rangés par rayon.</div>`;
   if(total){
-    h += `<div class="sum"><div class="row"><div style="flex:1"><div class="big">${total-got}</div><div class="muted" style="font-size:14px">à acheter · ${got} déjà là</div></div><button class="btn sm" data-act="share">${ico("share",18)}Partager</button></div><div class="bar"><i style="width:${Math.round(got/total*100)}%"></i></div><p class="tip">Coche ce que tu as déjà ou ce que tu mets dans le caddie. Touche ${ico("dots",14)} pour ranger un article au placard ou changer son rayon.</p>${got?`<button class="link" data-act="uncheckAll">Tout décocher</button>`:""}</div>`;
+    h += `<div class="sum"><div class="row"><div style="flex:1"><div class="big">${total-got}</div><div class="muted" style="font-size:14px">à acheter · ${got} déjà là</div></div><button class="btn sm" data-act="share">${ico("share",18)}Partager</button></div><div class="bar"><i style="width:${Math.round(got/total*100)}%"></i></div><p class="tip">Coche ce que tu as déjà ou ce que tu mets dans le caddie. Touche ${ico("dots",14)} pour ranger un article au placard ou changer son rayon.</p>${got?`<button class="btn ghost sm" style="margin-top:10px" data-act="uncheckAll">${ico("x",16)}Tout décocher</button>`:""}</div>`;
   }
   const groups = {};
   todo.forEach(i=>(groups[i.rayon] ||= []).push(i));
@@ -610,7 +612,7 @@ function openSlot(d, sk){
     b += `<div class="cur-card"><div class="muted" style="font-size:13px;font-weight:700;color:var(--c)">Au menu</div><div class="t">${esc(cur.name)}</div>
       ${e.left?"":`<div class="cur-row"><span style="font-weight:600">Pour combien ?</span><div class="stepper"><button data-act="pers" data-v="-1" aria-label="Moins">−</button><b>${e.p}</b><button data-act="pers" data-v="1" aria-label="Plus">+</button></div></div>`}
       <button class="toggle ${e.left?"on":""}" data-act="toggleLeft" style="margin-top:10px"><span class="tx"><b>Ce sont des restes</b><span>Rien n'est ajouté aux courses pour ce repas</span></span><span class="sw"></span></button>
-      <div class="cur-row" style="justify-content:flex-start;gap:18px"><button class="link" data-act="viewRecipe" data-id="${cur.id}">Voir la recette</button><button class="link" style="color:#b8321c" data-act="removeSlot">Retirer</button></div></div>
+      <div class="two" style="margin-top:12px"><button class="btn ghost sm" data-act="viewRecipe" data-id="${cur.id}">${ico("book",18)}Voir la recette</button><button class="btn danger sm" data-act="removeSlot">${ico("x",18)}Retirer</button></div></div>
       <div class="sec" style="margin-top:18px">Changer pour…</div>`;
   }
   // Restes : les plats déjà cuisinés plus tôt dans la semaine
@@ -637,7 +639,7 @@ function slotListHtml(){
   let list = state.recipes.slice().sort((a,b)=>a.name.localeCompare(b.name,"fr"));
   if(!slotCtx.showAll && !q) list = list.filter(r=>r.cat===s.cat);
   if(q) list = list.filter(r=>norm(r.name).includes(q));
-  if(!list.length) return `<div class="empty" style="padding:24px 10px">${q?"Aucune recette trouvée.":`Pas encore de recette « ${s.cat} ».<br><button class="link" data-act="slotAll" data-v="1">Voir toutes les recettes</button>`}</div>`;
+  if(!list.length) return `<div class="empty" style="padding:24px 10px">${q?"Aucune recette trouvée.":`Pas encore de recette « ${s.cat} ».<br><button class="btn ghost sm" style="margin-top:10px" data-act="slotAll" data-v="1">Voir toutes les recettes</button>`}</div>`;
   return list.map(r=>`<button class="pick ${e&&e.rid===r.id?"cur":""}" data-act="pick" data-id="${r.id}" style="${catStyle(r.cat)}"><span class="bd"><div class="t">${esc(r.name)}</div><div class="m">${esc(r.cat)} · ${r.portions} pers.</div></span><span class="pill">Choisir</span></button>`).join("");
 }
 
@@ -676,7 +678,7 @@ function openRecipe(id, fromSlot){
     <datalist id="ingNames">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
     <button class="addrow" data-act="addIng">${ico("plus",18)}Ajouter un ingrédient</button>
     <label class="lbl">Notes, étapes (facultatif)</label><textarea class="inp" id="rNotes" placeholder="Cuisson, astuces…">${esc(r?r.notes:"")}</textarea>
-    ${id?`<button class="link" style="color:#b8321c;margin-top:10px;display:flex;align-items:center;gap:6px" data-act="delRecipe">${ico("trash",18)}Supprimer cette recette</button>`:""}`;
+    ${id?`<button class="btn danger" style="width:100%;margin-top:18px" data-act="delRecipe">${ico("trash",18)}Supprimer cette recette</button>`:""}`;
   openModal({title: id ? "Modifier la recette" : "Nouvelle recette", body,
     foot:`<button class="btn ghost" data-act="close">Annuler</button><button class="btn" data-act="saveRecipe">Enregistrer</button>`});
   if(!id) setTimeout(()=>$("#rName")?.focus(), 80);
