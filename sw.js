@@ -1,5 +1,5 @@
 // Fait marcher l'appli sans réseau (au magasin, en sous-sol…)
-const CACHE = "recettes-v3";
+const CACHE = "recettes-v4";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -18,7 +18,8 @@ function networkFirst(req) {
     let done = false;
     const fallback = () => caches.match(req, {ignoreSearch: true}).then(r => r || caches.match("./index.html"));
     const timer = setTimeout(() => { fallback().then(r => { if (r && !done) { done = true; resolve(r); } }); }, 3000);
-    fetch(req).then(res => {
+    // no-cache : redemande toujours au serveur si le fichier a changé (sinon le navigateur garde l'ancienne version ~10 min)
+    fetch(req.url, {cache: "no-cache", credentials: "same-origin"}).then(res => {
       if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
       clearTimeout(timer); if (!done) { done = true; resolve(res); }
     }).catch(() => { clearTimeout(timer); fallback().then(r => { if (!done) { done = true; resolve(r || Response.error()); } }); });
