@@ -1118,7 +1118,8 @@ function openRecipe(id, fromSlot){
   const ings = r && r.ingredients.length ? r.ingredients : [{q:"",u:"g",n:""},{q:"",u:"g",n:""},{q:"",u:"g",n:""}];
   edit.tags = r ? [...(r.tags||[])] : []; edit.photo = undefined; edit.seasons = r ? [...(r.seasons||[])] : [];
   const pic = r ? photoSrc(r.id) : "";
-  const body = `${id?"":`<button class="btn ghost sm" style="width:100%" data-act="pasteOpen">${ico("paste",18)}Coller une recette (Marmiton, notes, message…)</button>
+  const body = `${id||!IMPORT_URL?"":`<button class="btn ghost sm" style="width:100%;margin-bottom:8px" data-act="linkOpen">${ico("share",18)}Importer depuis un lien (Marmiton, 750g, blog…)</button>
+    <div id="linkBox" hidden><div class="addbar" style="margin:0 0 8px"><label class="search" style="margin:0;box-shadow:inset 0 0 0 1.5px var(--line)"><input id="linkInput" type="url" placeholder="https://www.marmiton.org/recettes/…" autocomplete="off"></label><button class="btn" data-act="linkRun">Importer</button></div></div>`}${id?"":`<button class="btn ghost sm" style="width:100%" data-act="pasteOpen">${ico("paste",18)}Coller une recette (Marmiton, notes, message…)</button>
     <div id="pasteBox" hidden><textarea class="inp" id="pasteText" style="min-height:150px;margin-top:8px" placeholder="Colle ici le texte complet de la recette : titre, ingrédients, étapes…"></textarea><button class="btn" style="width:100%;margin-top:8px" data-act="pasteRun">${ico("sparkle",18)}Remplir automatiquement</button></div>`}
     <label class="lbl" style="margin-top:${id?4:16}px">Nom du plat</label><input class="inp big" id="rName" value="${esc(r?r.name:"")}" placeholder="Ex : Lasagnes" autocomplete="off">
     <label class="lbl">Photo</label><div class="phbox" id="phBox">${photoEditHtml(pic)}</div>
@@ -1510,6 +1511,33 @@ async function fetchMissingPhotos(){
     }catch(e){}
   }
   if(got && !document.activeElement?.matches?.("input, textarea, select")) render();
+}
+
+/* ================= Importer depuis un lien ================= */
+const IMPORT_URL = "";   // adresse du relais Cloudflare (vide = fonction masquée)
+async function importFromLink(){
+  const link = ($("#linkInput")?.value || "").trim();
+  if(!/^https?:\/\//i.test(link)){ toast("Colle un lien qui commence par https://"); return; }
+  const btn = document.querySelector('[data-act="linkRun"]'); if(btn){ btn.disabled = true; btn.textContent = "Import…"; }
+  try{
+    const r = await fetch(`${IMPORT_URL}?url=${encodeURIComponent(link)}`);
+    const d = await r.json();
+    if(!r.ok || d.error) throw new Error(d.error || "Erreur");
+    if(d.name && !$("#rName").value.trim()) $("#rName").value = d.name;
+    if(d.portions) $("#rPers").textContent = d.portions;
+    if(d.prep) $("#rPrep").value = d.prep;
+    if(d.cook) $("#rCook").value = d.cook;
+    const ings = (d.ingredients||[]).map(parseIngredient).filter(Boolean);
+    if(ings.length){ const box = $("#ings"); [...box.querySelectorAll(".irow")].forEach(x=>{ if(!x.querySelector(".in").value.trim()) x.remove(); }); box.insertAdjacentHTML("beforeend", ings.map(ingRowHtml).join("")); }
+    const st = (d.steps||[]).filter(Boolean);
+    if(st.length){ const n = $("#rNotes"); n.value = (n.value.trim() ? n.value.trim()+"\n" : "") + st.map((x,i)=>`${i+1}. ${x}`).join("\n") + (d.source ? `\nSource : ${d.source}` : ""); }
+    if(d.image && /^data:image\//.test(d.image)){
+      try{ const blob = await (await fetch(d.image)).blob(); edit.photo = await shrinkImage(blob); $("#phBox").innerHTML = photoEditHtml(edit.photo); }catch(e){}
+    }
+    $("#linkBox").hidden = true;
+    toast(`Importé : ${plural(ings.length,"ingrédient","ingrédients")}, ${plural(st.length,"étape","étapes")}. Vérifie avant d'enregistrer.`);
+  }catch(e){ toast(e.message && e.message !== "Failed to fetch" ? e.message : "Import impossible, essaie « Coller une recette »"); }
+  finally{ if(btn){ btn.disabled = false; btn.textContent = "Importer"; } }
 }
 
 /* ================= Coller une recette ================= */
@@ -2418,6 +2446,8 @@ document.addEventListener("click", e=>{
     case "stopTimer": { const i = timers.findIndex(x=>x.id===t.dataset.id); if(i>=0) timers.splice(i,1); tickTimers(); break; }
     case "pasteOpen": { const b = $("#pasteBox"); b.hidden = !b.hidden; if(!b.hidden) $("#pasteText").focus(); break; }
     case "pasteRun": fillFromPaste(); break;
+    case "linkOpen": { const b = $("#linkBox"); b.hidden = !b.hidden; if(!b.hidden) $("#linkInput").focus(); break; }
+    case "linkRun": importFromLink(); break;
     case "pickTag": { const g = t.dataset.tag; edit.tags = edit.tags.includes(g) ? edit.tags.filter(x=>x!==g) : [...edit.tags, g]; $("#rTags").innerHTML = tagSegHtml(); break; }
     case "addTag": addTag(); break;
     case "phPick": $("#phFile").click(); break;
@@ -2538,6 +2568,7 @@ document.addEventListener("keydown", e=>{
   if(e.key==="Enter" && e.target.id==="pantryInput"){ e.preventDefault(); addPantry(); }
   if(e.key==="Enter" && e.target.id==="tagInput"){ e.preventDefault(); addTag(); }
   if(e.key==="Enter" && e.target.id==="stockInput"){ e.preventDefault(); addStock(); }
+  if(e.key==="Enter" && e.target.id==="linkInput"){ e.preventDefault(); importFromLink(); }
   if(e.key==="Enter" && e.target.id==="noteInput"){ e.preventDefault(); addNote(); }
   if(e.key==="Enter" && e.target.id==="scanCode"){ e.preventDefault(); lookupCode(e.target.value); }
   if(e.key==="Enter" && e.target.id==="emailInput"){ e.preventDefault(); sendEmailLink(); }
