@@ -2360,7 +2360,7 @@ function goTab(t, fromPop){
   if(t === tab){ window.scrollTo({top:0, behavior:"smooth"}); return; }
   scrollMem[tab] = window.scrollY;
   const prev = tab; tab = t; $("#toast").classList.remove("on","undo"); render();
-  const mm=$("#main"); mm.classList.remove("tabin"); void mm.offsetWidth; mm.classList.add("tabin");
+  const mm=$("#main"); mm.classList.remove("tabin"); void mm.offsetWidth; mm.classList.add("tabin"); clearTimeout(goTab._t); goTab._t=setTimeout(()=>mm.classList.remove("tabin"),260);
   window.scrollTo({top: scrollMem[t] || 0, behavior:"instant"});
   if(fromPop) return;
   // depuis Semaine : une étape d'historique (retour = revenir à Semaine) ; entre les autres onglets : on la remplace
