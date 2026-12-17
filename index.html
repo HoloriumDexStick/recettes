@@ -1514,7 +1514,7 @@ async function fetchMissingPhotos(){
 }
 
 /* ================= Importer depuis un lien ================= */
-const IMPORT_URL = "";   // adresse du relais Cloudflare (vide = fonction masquée)
+const IMPORT_URL = "https://import-recette.j-karedas.workers.dev/";   // relais Cloudflare (voir worker/import-recette.js)
 async function importFromLink(){
   const link = ($("#linkInput")?.value || "").trim();
   if(!/^https?:\/\//i.test(link)){ toast("Colle un lien qui commence par https://"); return; }
