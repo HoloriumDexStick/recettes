@@ -187,6 +187,12 @@
   .ri .miss{color:var(--muted);font-weight:500}
   .warn{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:12px;font-weight:700;color:var(--danger);background:var(--danger-s);padding:2px 8px;border-radius:99px}
   .rate{color:#d08f00;font-weight:700;margin-right:2px}
+  .sea{display:inline-flex;align-items:center;gap:4px;margin:6px 6px 0 0;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px}
+  .sea.on{color:var(--herb);background:var(--herb-s)}
+  .sea.off{color:#a86a00;background:color-mix(in srgb,#e0a106 16%,var(--card))}
+  .sealine{display:flex;gap:8px;align-items:flex-start;border-radius:14px;padding:10px 12px;font-size:14px;margin:0 0 10px}
+  .sealine.on{background:var(--herb-s)} .sealine.on svg.i{color:var(--herb)}
+  .sealine.off{background:color-mix(in srgb,#e0a106 16%,var(--card))} .sealine.off svg.i{color:#a86a00}
   .stars{display:flex;gap:2px}
   .stars button{color:var(--line2);padding:2px;display:grid}
   .stars button.on{color:#e0a106}
@@ -570,7 +576,7 @@ save();
 try{ navigator.storage?.persist?.(); }catch(e){}
 
 let tab = "semaine";
-let recFilter = {q:"", cat:"Toutes", sort:"az", tag:"", quick:false};
+let recFilter = {q:"", cat:"Toutes", sort:"az", tag:"", quick:false, season:false};
 let didAutoScroll = false;
 let slotCtx = null;      // case du planning en cours d'édition
 let edit = null;         // recette en cours d'édition
@@ -762,6 +768,7 @@ function renderRecipes(){
   if(recFilter.cat==="fav") list = list.filter(r=>r.fav);
   else if(recFilter.cat!=="Toutes") list = list.filter(r=>r.cat===recFilter.cat);
   if(recFilter.quick) list = list.filter(r=>totalTime(r) && totalTime(r)<=30);
+  if(recFilter.season) list = list.filter(r=>inSeason(r));
   if(recFilter.tag) list = list.filter(r=>(r.tags||[]).includes(recFilter.tag));
   if(q) list = list.filter(r => norm(r.name).includes(q) || norm(r.cat).includes(q) || (r.tags||[]).some(t=>norm(t).includes(q)) || r.ingredients.some(i=>norm(i.n).includes(q)));
   const az = (a,b)=>a.name.localeCompare(b.name,"fr");
@@ -791,7 +798,7 @@ function renderRecipes(){
        CAT_NAMES.filter(c=>counts[c]).map(c=>`<button class="chip ${recFilter.cat===c?"on":""}" data-act="recCat" data-cat="${c}">${c}<span>${counts[c]}</span></button>`).join("") + `</div>`;
   const usedTags = [...new Set(state.recipes.flatMap(r=>r.tags||[]))].sort((a,b)=>a.localeCompare(b,"fr"));
   const hasQuick = state.recipes.some(r=>totalTime(r) && totalTime(r)<=30);
-  if(usedTags.length || hasQuick) h += `<div class="chips small">${hasQuick?`<button class="chip ${recFilter.quick?"on":""}" data-act="recQuick">${ico("clock",14)} 30 min max</button>`:""}${usedTags.map(t=>`<button class="chip ${recFilter.tag===t?"on":""}" data-act="recTag" data-tag="${esc(t)}">#${esc(t)}</button>`).join("")}</div>`;
+  h += `<div class="chips small"><button class="chip ${recFilter.season?"on":""}" data-act="recSeason">${ico("leaf",14)} De saison (${MONTHS[weekMonth()-1]})</button>${hasQuick?`<button class="chip ${recFilter.quick?"on":""}" data-act="recQuick">${ico("clock",14)} 30 min max</button>`:""}${usedTags.map(t=>`<button class="chip ${recFilter.tag===t?"on":""}" data-act="recTag" data-tag="${esc(t)}">#${esc(t)}</button>`).join("")}</div>`;
   h += `<div class="sortrow"><span class="muted">${plural(list.length,"recette","recettes")}</span><label class="sortsel">${ico("sort",16)}<select id="recSort" aria-label="Trier">${SORTS.map(([k,l])=>`<option value="${k}" ${recFilter.sort===k?"selected":""}>${l}</option>`).join("")}</select></label></div></div>`;
   if(!state.recipes.length) return h + `<div class="empty"><b>Ton carnet est vide.</b><br>Touche <b>+ Recette</b> en bas pour ajouter ton premier plat.</div>`;
   if(have && !list.length) return h + `<div class="empty">${haveTerms().length?"Aucune recette n'utilise ces ingrédients.":"Tape un ou plusieurs ingrédients ci-dessus."}</div>`;
@@ -800,7 +807,7 @@ function renderRecipes(){
     const cs = CATS[r.cat] || CATS.Autre;
     const ingr = r.ingredients.map(i=>i.n).filter(Boolean);
     const pic = photoSrc(r.id), tt = totalTime(r);
-    return `<div class="rcard" style="${catStyle(r.cat)}"><button class="rmain" data-act="viewRecipe" data-id="${r.id}"><span class="ic ${pic?"pic":""}">${pic?`<img src="${pic}" alt="" loading="lazy">`:ico(cs.icon,22)}</span><span class="bd"><div class="rt">${esc(r.name)}</div><div class="rm"><span class="pill">${esc(r.cat)}</span>${tt?`${ico("clock",13)} ${fmtTime(tt)} · `:""}${r.rating?`<span class="rate">★ ${r.rating}</span>`:""}${r.portions} pers. · ${lastLabel(st[r.id])}</div>${have ? `<div class="ri have">✓ ${esc(have[r.id].got.map(g=>g.n).join(", "))}${have[r.id].miss.length?` · <span class="miss">manque : ${esc(have[r.id].miss.map(g=>g.n).join(", "))}</span>`:" · rien ne manque !"}</div>` : ingr.length?`<div class="ri">${esc(ingr.join(", "))}</div>`:""}${avoidBadge(r)}</span></button><button class="fav ${r.fav?"on":""}" data-act="fav" data-id="${r.id}" aria-label="${r.fav?"Retirer des favoris":"Ajouter aux favoris"}" aria-pressed="${!!r.fav}">${ico("star",20)}</button></div>`;
+    return `<div class="rcard" style="${catStyle(r.cat)}"><button class="rmain" data-act="viewRecipe" data-id="${r.id}"><span class="ic ${pic?"pic":""}">${pic?`<img src="${pic}" alt="" loading="lazy">`:ico(cs.icon,22)}</span><span class="bd"><div class="rt">${esc(r.name)}</div><div class="rm"><span class="pill">${esc(r.cat)}</span>${tt?`${ico("clock",13)} ${fmtTime(tt)} · `:""}${r.rating?`<span class="rate">★ ${r.rating}</span>`:""}${r.portions} pers. · ${lastLabel(st[r.id])}</div>${have ? `<div class="ri have">✓ ${esc(have[r.id].got.map(g=>g.n).join(", "))}${have[r.id].miss.length?` · <span class="miss">manque : ${esc(have[r.id].miss.map(g=>g.n).join(", "))}</span>`:" · rien ne manque !"}</div>` : ingr.length?`<div class="ri">${esc(ingr.join(", "))}</div>`:""}${seasonBadge(r)}${avoidBadge(r)}</span></button><button class="fav ${r.fav?"on":""}" data-act="fav" data-id="${r.id}" aria-label="${r.fav?"Retirer des favoris":"Ajouter aux favoris"}" aria-pressed="${!!r.fav}">${ico("star",20)}</button></div>`;
   }).join("") + `</div>`;
 }
 
@@ -972,6 +979,7 @@ function pickWeighted(list, st){
     if(r.verdict==="bof") v *= .3; if(r.verdict==="refaire") v *= 1.5; if(r.rating) v *= .6 + r.rating*.2;
     if(soonT.length && r.ingredients.some(i=>i.n && soonT.some(t=>termHit(norm(i.n), t)))) v *= 4;
     if(avoidHits(r).length) v *= .05;
+    if(!inSeason(r)) v *= .1;
     return v;
   });
   let t = Math.random() * w.reduce((a,b)=>a+b,0);
@@ -993,6 +1001,7 @@ function openMove(){
 function openIdeas(){
   const body = `<p class="muted" style="font-size:14px;margin:0 0 12px">Je remplis les cases vides avec tes recettes, en privilégiant tes favoris et ce que tu n'as pas fait depuis longtemps. Tu pourras changer ou tout annuler.</p>
     <label class="lbl" style="margin-top:0">Quels repas ?</label>
+    <button class="toggle on" id="ideaSeason" data-act="toggleOn" style="margin:0 0 14px"><span class="tx"><b>Seulement des plats de saison</b><span>Rien qui demande des produits introuvables en ${MONTHS[weekMonth()-1]}</span></span><span class="sw"></span></button>
     <div class="seg" id="ideaSlots">${SLOTS.map(s=>{ const n=recipesFor(s).length; const on = n && (s.k==="midi"||s.k==="soir"); return `<button data-act="ideaSlot" data-k="${s.k}" class="${on?"on":""}" style="${slotStyle(s)}" ${n?"":"disabled"}>${s.label}${n?"":" (aucune recette)"}</button>`; }).join("")}</div>`;
   openModal({title:"Idées pour la semaine", icon:"sparkle", style:"--c:#c98a06", body,
     foot:`<button class="btn ghost" data-act="close">Annuler</button><button class="btn" data-act="runIdeas">${ico("sparkle",18)}Proposer</button>`});
@@ -1001,11 +1010,15 @@ function runIdeas(){
   const keys = [...document.querySelectorAll("#ideaSlots button.on")].map(b=>b.dataset.k);
   if(!keys.length){ toast("Choisis au moins un repas"); return; }
   const before = snap(), st = recipeStats();
+  const onlySeason = $("#ideaSeason")?.classList.contains("on");
+  let skipped = 0;
   const used = new Set(Object.values(W().plan).map(e=>e.rid).filter(Boolean));
   let n = 0;
   DAYS.forEach((_,i)=>keys.forEach(k=>{
     const key = i+"-"+k; if(entryOf(W().plan[key])) return;
-    const s = slotByKey(k); const all = recipesFor(s); if(!all.length) return;
+    const s = slotByKey(k); let all = recipesFor(s);
+    if(onlySeason){ const ok = all.filter(r=>inSeason(r)); if(!ok.length && all.length){ skipped++; return; } all = ok; }
+    if(!all.length) return;
     const today = new Set(ALL_SLOTS.map(x=>W().plan[i+"-"+x.k]?.rid).filter(Boolean));
     const fresh = all.filter(r=>!used.has(r.id));
     const notToday = all.filter(r=>!today.has(r.id));
@@ -1013,7 +1026,7 @@ function runIdeas(){
     used.add(r.id); W().plan[key] = {rid:r.id, p: state.lastPers[k] ?? r.portions}; n++;
   }));
   save(); closeModal(); render();
-  n ? toastUndo(`${plural(n,"repas proposé","repas proposés")}`, before) : toast("Aucune case vide à remplir");
+  n ? toastUndo(`${plural(n,"repas proposé","repas proposés")}${skipped?` · ${skipped} laissés vides (rien de saison)`:""}`, before) : toast(skipped ? "Aucune de tes recettes n'est de saison pour ces repas" : "Aucune case vide à remplir");
 }
 
 function slotListHtml(){
@@ -1024,7 +1037,7 @@ function slotListHtml(){
   if(!slotCtx.showAll && !q) list = list.filter(r=>r.cat===s.cat);
   if(q) list = list.filter(r=>norm(r.name).includes(q));
   if(!list.length) return `<div class="empty" style="padding:24px 10px">${q?"Aucune recette trouvée.":`Pas encore de recette « ${s.cat} ».<br><button class="btn ghost sm" style="margin-top:10px" data-act="slotAll" data-v="1">Voir toutes les recettes</button>`}</div>`;
-  return list.map(r=>`<button class="pick ${e&&e.rid===r.id?"cur":""}" data-act="pick" data-id="${r.id}" style="${catStyle(r.cat)}"><span class="bd"><div class="t">${esc(r.name)}</div><div class="m">${esc(r.cat)} · ${r.portions} pers.${r.rating?` · ★ ${r.rating}`:""}</div>${avoidBadge(r)}</span><span class="pill">Choisir</span></button>`).join("");
+  return list.map(r=>`<button class="pick ${e&&e.rid===r.id?"cur":""}" data-act="pick" data-id="${r.id}" style="${catStyle(r.cat)}"><span class="bd"><div class="t">${esc(r.name)}</div><div class="m">${esc(r.cat)} · ${r.portions} pers.${r.rating?` · ★ ${r.rating}`:""}</div>${seasonBadge(r)}${avoidBadge(r)}</span><span class="pill">Choisir</span></button>`).join("");
 }
 
 /* --- Fiche recette (lecture + planifier) --- */
@@ -1038,6 +1051,7 @@ function viewRecipe(id, pers){
   const body = `${pic?`<img class="vimg" src="${pic}" alt="Photo de ${esc(r.name)}">`:""}
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><span class="pill">${esc(r.cat)}</span>${r.prep?`<span class="tchip">${ico("clock",13)} Prépa ${fmtTime(+r.prep)}</span>`:""}${r.cook?`<span class="tchip">${ico("clock",13)} Cuisson ${fmtTime(+r.cook)}</span>`:""}${(r.tags||[]).map(t=>`<span class="tchip">#${esc(t)}</span>`).join("")}</div>
     <p class="muted" style="font-size:13.5px;margin:0 0 12px">${r.rating?`<span class="rate">${"★".repeat(r.rating)}</span> · `:""}${r.verdict==="refaire"?"À refaire · ":r.verdict==="bof"?"Bof · ":""}${lastLabel(x)}${(()=>{ const c = recipeCost(r, p); return c.known ? ` · ${ico("euro",13)} ≈ ${fmtEur(c.sum/p)} / pers.${c.known<c.total?" (prix partiels)":""}` : ""; })()}</p>
+    ${(()=>{ const si = seasonInfo(r); if(si.always) return ""; const ok = si.months.includes(weekMonth()); return `<div class="sealine ${ok?"on":"off"}">${ico("leaf",16)}<span>${ok?"De saison":"Hors saison en "+MONTHS[weekMonth()-1]} · ${si.manual?"choisi à la main : ":"d'après "+esc(si.items.map(i=>i.n).join(", "))+" : "}${monthsLabel(si.months)}</span></div>`; })()}
     ${avoidHits(r).length?`<div class="banner" style="padding:10px 14px"><div class="bt">${ico("alert")}<b>Contient : ${esc(avoidHits(r).join(", "))}</b></div></div>`:""}
     ${r.tip?`<div class="tipbox">${ico("sparkle",16)}<span><b>Ta remarque :</b> ${esc(r.tip)}</span></div>`:""}
     <button class="btn" style="width:100%;margin-bottom:8px" data-act="cook" data-id="${r.id}" data-p="${p}">${ico("chef",18)}Cuisiner (mode pas à pas)</button>
@@ -1065,7 +1079,7 @@ function openRecipe(id, fromSlot){
   edit = {id: id||null, cat: r ? r.cat : defCat, fromSlot: !!fromSlot};
   const names = [...new Set(state.recipes.flatMap(x=>x.ingredients.map(i=>i.n?.trim()).filter(Boolean)))].sort((a,b)=>a.localeCompare(b,"fr"));
   const ings = r && r.ingredients.length ? r.ingredients : [{q:"",u:"g",n:""},{q:"",u:"g",n:""},{q:"",u:"g",n:""}];
-  edit.tags = r ? [...(r.tags||[])] : []; edit.photo = undefined;
+  edit.tags = r ? [...(r.tags||[])] : []; edit.photo = undefined; edit.seasons = r ? [...(r.seasons||[])] : [];
   const pic = r ? photoSrc(r.id) : "";
   const body = `${id?"":`<button class="btn ghost sm" style="width:100%" data-act="pasteOpen">${ico("paste",18)}Coller une recette (Marmiton, notes, message…)</button>
     <div id="pasteBox" hidden><textarea class="inp" id="pasteText" style="min-height:150px;margin-top:8px" placeholder="Colle ici le texte complet de la recette : titre, ingrédients, étapes…"></textarea><button class="btn" style="width:100%;margin-top:8px" data-act="pasteRun">${ico("sparkle",18)}Remplir automatiquement</button></div>`}
@@ -1075,6 +1089,7 @@ function openRecipe(id, fromSlot){
     <label class="lbl">Catégorie</label><div class="seg" id="rCat">${catSegHtml()}</div>
     <label class="lbl">Pour combien de personnes ?</label><div class="stepper"><button data-act="rPers" data-v="-1" aria-label="Moins">−</button><b id="rPers">${r?r.portions:4}</b><button data-act="rPers" data-v="1" aria-label="Plus">+</button></div>
     <div class="two"><div><label class="lbl">Préparation (min)</label><input class="inp" id="rPrep" inputmode="numeric" placeholder="Ex : 15" value="${r&&r.prep?r.prep:""}"></div><div><label class="lbl">Cuisson (min)</label><input class="inp" id="rCook" inputmode="numeric" placeholder="Ex : 30" value="${r&&r.cook?r.cook:""}"></div></div>
+    <label class="lbl">Saison <span style="font-weight:500">(« Auto » la devine d'après les fruits et légumes)</span></label><div class="seg" id="rSeasons">${seasonSegHtml()}</div>
     <label class="lbl">Étiquettes</label><div class="seg" id="rTags">${tagSegHtml()}</div>
     <div class="addbar" style="margin:8px 0 0"><label class="search" style="box-shadow:inset 0 0 0 1.5px var(--line);margin:0"><input id="tagInput" placeholder="Autre étiquette…" autocomplete="off"></label><button class="btn" data-act="addTag" aria-label="Ajouter l'étiquette">${ico("plus")}</button></div>
     <label class="lbl">Ingrédients</label>
@@ -1100,12 +1115,12 @@ function saveRecipe(){
     q: num(row.querySelector(".iq").value), u: row.querySelector(".iu").value, n: row.querySelector(".in").value.trim()
   })).filter(i=>i.n);
   const prep = parseInt($("#rPrep").value)||0, cook = parseInt($("#rCook").value)||0;
-  const data = {name, cat:edit.cat, portions: parseInt($("#rPers").textContent)||1, notes:$("#rNotes").value.trim(), ingredients, prep, cook, tags:[...edit.tags]};
+  const data = {name, cat:edit.cat, portions: parseInt($("#rPers").textContent)||1, notes:$("#rNotes").value.trim(), ingredients, prep, cook, tags:[...edit.tags], seasons:[...edit.seasons]};
   let rid = edit.id;
   if(edit.id && !getRecipe(edit.id)){ state.recipes.push({id:edit.id, createdAt:Date.now()}); }
-  if(edit.id){ const r = getRecipe(edit.id); Object.assign(r, data); if(!prep) delete r.prep; if(!cook) delete r.cook; if(!r.tags.length) delete r.tags; toast("Recette modifiée"); }
+  if(edit.id){ const r = getRecipe(edit.id); Object.assign(r, data); if(!prep) delete r.prep; if(!cook) delete r.cook; if(!r.tags.length) delete r.tags; if(!r.seasons.length) delete r.seasons; toast("Recette modifiée"); }
   else {
-    const r = {id:uid(), createdAt:Date.now(), ...data}; if(!prep) delete r.prep; if(!cook) delete r.cook; if(!r.tags.length) delete r.tags; state.recipes.push(r); rid = r.id;
+    const r = {id:uid(), createdAt:Date.now(), ...data}; if(!prep) delete r.prep; if(!cook) delete r.cook; if(!r.tags.length) delete r.tags; if(!r.seasons.length) delete r.seasons; state.recipes.push(r); rid = r.id;
     if(edit.fromSlot && slotCtx){ W().plan[slotCtx.key] = {rid:r.id, p: state.lastPers[slotCtx.sk] ?? r.portions}; toast("Ajoutée et placée au planning"); }
     else toast("Recette ajoutée");
   }
@@ -1609,6 +1624,66 @@ function printWeek(){
   try{ window.print(); }catch(e){ toast("Impression impossible ici"); }
 }
 
+/* ================= Saisons ================= */
+// Calendrier des fruits et légumes de saison en France (mois 1 = janvier).
+// Ce qui se trouve toute l'année (carotte, pomme de terre, oignon, salade, champignon…) n'est pas listé.
+const SEASON_PRODUCE = [
+  ["tomate",[6,7,8,9]],["courgette",[6,7,8,9]],["aubergine",[6,7,8,9]],["poivron",[7,8,9,10]],["concombre",[5,6,7,8,9]],
+  ["haricot vert",[6,7,8,9]],["petit poi",[5,6,7]],["asperge",[4,5,6]],["artichaut",[5,6,7,8,9]],["radi",[4,5,6,7]],
+  ["feve",[5,6,7]],["mai",[8,9]],["melon",[6,7,8,9]],["pasteque",[7,8]],["fraise",[4,5,6,7]],["framboise",[6,7,8,9]],
+  ["myrtille",[7,8,9]],["cerise",[6,7]],["abricot",[6,7,8]],["peche",[6,7,8,9]],["nectarine",[6,7,8,9]],["prune",[7,8,9]],
+  ["mirabelle",[8,9]],["figue",[8,9,10]],["raisin",[9,10]],["rhubarbe",[4,5,6]],["fenouil",[6,7,8,9,10,11]],["brocoli",[7,8,9,10,11]],
+  ["potiron",[9,10,11,12,1,2]],["potimarron",[9,10,11,12,1,2]],["butternut",[9,10,11,12,1,2]],["courge",[9,10,11,12,1,2]],["citrouille",[9,10,11,12,1,2]],
+  ["chou",[10,11,12,1,2,3]],["poireau",[9,10,11,12,1,2,3,4]],["endive",[10,11,12,1,2,3,4]],["navet",[10,11,12,1,2,3]],
+  ["panai",[10,11,12,1,2,3]],["topinambour",[10,11,12,1,2,3]],["celeri",[9,10,11,12,1,2,3]],["epinard",[3,4,5,6,9,10,11]],
+  ["mache",[10,11,12,1,2,3]],["clementine",[11,12,1,2]],["mandarine",[11,12,1,2]],["kiwi",[11,12,1,2,3]],["chataigne",[10,11,12]],["marron",[10,11,12]]
+];
+const SEASON_RE = Object.fromEntries(SEASON_PRODUCE.map(([k])=>[k, new RegExp("(^| )"+k+"($|[ -])")]));
+// Ces mots veulent dire « en conserve, surgelé, séché… » : pas de contrainte de saison
+const NOT_FRESH = /(pelee|concentre|coulis|conserve|surgele|seche|confiture|jus|sauce|puree|boite|confit|en poudre|sirop|ketchup|choucroute|pate de)/;
+const SEASONS = {printemps:{label:"Printemps", m:[3,4,5]}, ete:{label:"Été", m:[6,7,8]}, automne:{label:"Automne", m:[9,10,11]}, hiver:{label:"Hiver", m:[12,1,2]}};
+const MONTHS = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const ALL_MONTHS = [1,2,3,4,5,6,7,8,9,10,11,12];
+const weekMonth = () => { const d = curMonday(); d.setDate(d.getDate()+3); return d.getMonth()+1; };
+function seasonalOf(r){
+  const out = [];
+  r.ingredients.forEach(i=>{
+    if(!i.n) return; const nk = " " + norm(i.n);
+    if(NOT_FRESH.test(nk)) return;
+    const hit = SEASON_PRODUCE.find(([k])=>SEASON_RE[k].test(nk)); if(hit) out.push({n:i.n, m:hit[1]});
+  });
+  return out;
+}
+// Les mois où la recette est de saison : choix manuel s'il existe, sinon déduit des ingrédients
+function seasonInfo(r){
+  if(r.seasons && r.seasons.length){
+    const m = [...new Set(r.seasons.flatMap(s=>SEASONS[s]?.m || []))];
+    return {manual:true, months:m, items:[]};
+  }
+  const items = seasonalOf(r);
+  if(!items.length) return {manual:false, months:ALL_MONTHS, items, always:true};
+  const m = ALL_MONTHS.filter(x=>items.every(it=>it.m.includes(x)));
+  return {manual:false, months:m, items};
+}
+const inSeason = (r, month) => seasonInfo(r).months.includes(month || weekMonth());
+const offSeasonItems = (r, month) => { month ||= weekMonth(); const si = seasonInfo(r); return si.manual ? [] : si.items.filter(it=>!it.m.includes(month)).map(it=>it.n); };
+function monthsLabel(m){
+  if(!m.length) return "ingrédients de saisons différentes";
+  if(m.length === 12) return "toute l'année";
+  // retrouve la plage continue (même à cheval sur janvier)
+  let start = m.find(x=>!m.includes(x===1?12:x-1)); if(!start) start = m[0];
+  let end = start; while(m.includes(end===12?1:end+1) && (end===12?1:end+1)!==start) end = end===12?1:end+1;
+  const contiguous = m.length === ((end - start + 12) % 12) + 1;
+  return contiguous ? (start===end ? `en ${MONTHS[start-1]}` : `de ${MONTHS[start-1]} à ${MONTHS[end-1]}`) : m.map(x=>MONTHS[x-1].slice(0,4)).join(", ");
+}
+function seasonBadge(r){
+  const si = seasonInfo(r); if(si.always) return "";
+  if(si.months.includes(weekMonth())) return `<span class="sea on">${ico("leaf",12)} De saison</span>`;
+  const off = offSeasonItems(r);
+  return `<span class="sea off">${ico("leaf",12)} Hors saison${off.length?` : ${esc(off.join(", "))}`:""}</span>`;
+}
+const seasonSegHtml = () => `<button data-act="pickSeason" data-s="" class="${!edit.seasons.length?"on":""}" style="--c:var(--herb)">Auto</button>` + Object.entries(SEASONS).map(([k,v])=>`<button data-act="pickSeason" data-s="${k}" class="${edit.seasons.includes(k)?"on":""}" style="--c:var(--herb)">${v.label}</button>`).join("");
+
 /* ================= Ordre des rayons ================= */
 function rayonList(){
   const o = (state.rayonOrder||[]).filter(r=>RAYON_ORDER.includes(r));
@@ -1958,8 +2033,11 @@ document.addEventListener("click", e=>{
       save(); render(); openSlot(slotCtx.d, slotCtx.sk); break;
     }
     case "clearSearch": recFilter.q = ""; render(); $("#recSearch")?.focus(); break;
-    case "resetFilters": recFilter = {q:"", cat:"Toutes", sort:recFilter.sort, tag:"", quick:false}; render(); break;
+    case "resetFilters": recFilter = {q:"", cat:"Toutes", sort:recFilter.sort, tag:"", quick:false, season:false}; render(); break;
     case "recQuick": recFilter.quick = !recFilter.quick; render(); break;
+    case "recSeason": recFilter.season = !recFilter.season; render(); break;
+    case "toggleOn": t.classList.toggle("on"); break;
+    case "pickSeason": { const k = t.dataset.s; edit.seasons = !k ? [] : edit.seasons.includes(k) ? edit.seasons.filter(x=>x!==k) : [...edit.seasons, k]; $("#rSeasons").innerHTML = seasonSegHtml(); break; }
     case "recTag": recFilter.tag = recFilter.tag===t.dataset.tag ? "" : t.dataset.tag; render(); break;
     case "clearDoneExtras": { const b = snap(); W().extras = W().extras.filter(x=>!x.done); save(); render(); toastUndo("Ajouts cochés retirés", b); break; }
     case "signIn": signIn(); break;
