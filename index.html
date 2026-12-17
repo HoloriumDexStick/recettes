@@ -16,7 +16,7 @@
 <style>
   :root{
     --bg:#f6f1e9; --card:#fffdf9; --sunk:#f3ede4; --ink:#231c17; --muted:#6e6359; --line:#e7ddd0;
-    --tomato:#c93d22; --tomato-s:#fdf0eb; --btn:#cf3f24; --herb:#26704d; --herb-s:#dcefe4;
+    --tomato:#c23a1f; --tomato-s:#fdf0eb; --btn:#cf3f24; --herb:#26704d; --herb-s:#dcefe4;
     --inv:#231c17; --inv-ink:#fffdf9; --danger:#b8321c; --danger-s:#fde4dc; --line2:#d9ccbc;
     --hh:64px; --radius:20px; --shadow:0 1px 2px rgba(60,35,15,.05),0 6px 18px rgba(60,35,15,.06);
     --serif:"Fraunces",Georgia,serif; --sans:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -321,6 +321,9 @@
   .hm{margin-bottom:8px}
   /* mode cuisine sur tablette */
   @media (min-width:820px){ .ck-body{max-width:980px}.ck-step{font-size:clamp(30px,3.3vw,44px)}.ck-t{font-size:36px}.ck-foot{max-width:980px}.ck-foot .btn{min-height:70px;font-size:20px} }
+  .imp3{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin-bottom:8px}
+  .imp3 button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line2);color:var(--ink)}
+  .imp3 button svg{color:var(--tomato);margin-bottom:2px}.imp3 b{font-size:14.5px}.imp3 small{font-size:12px;color:var(--muted)}
   .ver{text-align:center;font-size:12px;color:var(--muted);margin:18px 0 0}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   @media(min-width:760px){
@@ -605,7 +608,7 @@ const CATS = {
 };
 const CAT_NAMES = Object.keys(CATS);
 const UNITS = ["","g","kg","ml","cl","L","pièce","c. à soupe","c. à café","pincée","sachet","boîte","tranche","gousse","botte","pot","verre"];
-const APP_VERSION = "2026.12.17b";
+const APP_VERSION = "2026.12.17c";
 const UNIT_PL = {"pincée":"pincées","sachet":"sachets","boîte":"boîtes","tranche":"tranches","gousse":"gousses","botte":"bottes","pot":"pots","verre":"verres"};
 const COUNTABLE = new Set(["","pièce","sachet","boîte","tranche","gousse","botte","pot","verre"]);
 const KEY = "mes-recettes-v1";
@@ -705,6 +708,7 @@ const num = v => { if(v===null||v===undefined||v==="") return null; const n = pa
 const fmtNum = n => String(Math.round(n*100)/100).replace(".", ",");
 const todayIdx = () => (new Date().getDay()+6)%7;
 const plural = (n, a, b) => n + " " + (n>1 ? b : a);
+const isDesk = () => matchMedia("(hover:hover) and (pointer:fine)").matches && !("ontouchstart" in window);
 function buzz(){ try{ navigator.vibrate?.(12); }catch(e){} }
 function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.remove("undo"); t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("on"),1900); }
 const snap = () => JSON.stringify(state);
@@ -832,7 +836,7 @@ function renderWeek(){
     h += `<div class="banner soft"><p style="margin:0 0 8px">Ta semaine est vide. Tu veux repartir du planning de la semaine d'avant ?</p><button class="btn sm ghost" data-act="copyPrev">${ico("copy",18)}Reprendre la semaine d'avant</button></div>`;
   }
   const nNotes = (W().notes||[]).length;
-  h += `<div class="tools">${free && state.recipes.length?`<button class="tl main" data-act="ideas">${ico("sparkle",17)}Idées</button>`:""}${plannedHere?`<button class="tl" data-act="batch">${ico("chef",17)}Préparation</button>`:""}<button class="tl" data-act="templates">${ico("copy",17)}Semaines types</button><button class="tl" data-act="goNotes">${ico("edit",17)}Notes${nNotes?` <b>${nNotes}</b>`:""}</button><button class="tl" data-act="calendar">${ico("cal",17)}Agenda</button><button class="tl" data-act="print">${ico("print",17)}Imprimer</button></div>`;
+  h += `<div class="tools">${free && state.recipes.length?`<button class="tl main" data-act="ideas">${ico("sparkle",17)}Idées</button>`:""}${plannedHere?`<button class="tl" data-act="batch">${ico("chef",17)}Préparation</button>`:""}<button class="tl" data-act="templates">${ico("copy",17)}Semaines types</button><button class="tl" data-act="goNotes">${ico("edit",17)}Notes${nNotes?` <b>${nNotes}</b>`:""}</button><button class="tl" data-act="history">${ico("book",17)}Historique</button><button class="tl" data-act="calendar">${ico("cal",17)}Agenda</button><button class="tl" data-act="print">${ico("print",17)}Imprimer</button></div>`;
   // Barre des jours (téléphone)
   h += `<div class="strip">` + DAYS.map((d,i)=>`<button class="sd ${i===today?"today":""}" data-act="jump" data-d="${i}" aria-label="Aller à ${d}">${d.slice(0,3)}<small>${dayDate(i).getDate()}</small><span class="dots">${SLOTS.filter(s=>entryOf(W().plan[i+"-"+s.k])).map(s=>`<i style="background:${s.c}"></i>`).join("")}</span></button>`).join("") + `</div>`;
   // Cartes jour (téléphone)
@@ -1051,7 +1055,7 @@ function openModal({title, icon, style="", body, foot="", sticky=false}){
   o.addEventListener("click", e=>{ if(e.target===o && !sticky) closeModal(); });
   document.body.appendChild(o);
   document.body.style.overflow = "hidden"; document.body.classList.add("modal-open");
-  if(matchMedia("(hover:hover) and (pointer:fine)").matches && !("ontouchstart" in window)){ const f=o.querySelector(".mbody input:not([type=checkbox]),.mbody textarea"); (f||o.querySelector("#mTitle")).focus({preventScroll:true}); }
+  if(isDesk()){ const f=o.querySelector(".mbody input:not([type=checkbox]),.mbody textarea"); (f||o.querySelector("#mTitle")).focus({preventScroll:true}); }
   else o.querySelector("#mTitle").focus({preventScroll:true});
 }
 let modalReturn = null;
@@ -1066,7 +1070,7 @@ document.addEventListener("keydown", e=>{
 function closeModal(keep, fromPop){
   try{ stopScan(); }catch(e){}
   const had = !!$("#overlay"); $("#overlay")?.remove();
-  if(!keep){ document.body.style.overflow = ""; document.body.classList.remove("modal-open"); const r=modalReturn; modalReturn=null; if(r && r.isConnected && matchMedia("(hover:hover) and (pointer:fine)").matches && !("ontouchstart" in window)) try{ r.focus({preventScroll:true}); }catch(e){}
+  if(!keep){ document.body.style.overflow = ""; document.body.classList.remove("modal-open"); const r=modalReturn; modalReturn=null; if(r && r.isConnected && isDesk()) try{ r.focus({preventScroll:true}); }catch(e){}
     if(had && !fromPop && !$("#cook") && !$("#store") && !$("#viewer")) layerClose(); }
 }
 function askConfirm(msg, yes, onYes){
@@ -1200,7 +1204,7 @@ function viewRecipe(id, pers){
     <div class="three" style="margin-bottom:12px"><button class="btn ghost sm ${r.fav?"favon":""}" data-act="fav" data-id="${r.id}" data-view="1">${ico("star",18)}${r.fav?"Favori":"Favori"}</button><button class="btn ghost sm" data-act="shareRecipe" data-id="${r.id}" data-p="${p}">${ico("share",18)}Partager</button><button class="btn ghost sm" data-act="dupRecipe" data-id="${r.id}">${ico("copy",18)}Dupliquer</button></div>
     <div class="panel"><div class="cur-row" style="margin:0 0 6px"><b>Ingrédients</b><div class="stepper"><button data-act="viewPers" data-id="${r.id}" data-p="${Math.max(1,p-1)}" aria-label="Moins">−</button><b>${p}</b><button data-act="viewPers" data-id="${r.id}" data-p="${p+1}" aria-label="Plus">+</button></div></div>
     ${p!==r.portions?`<p class="muted" style="font-size:13px;margin:0 0 4px">Quantités recalculées pour ${p} (recette prévue pour ${r.portions})</p>`:""}
-    <ul class="ings">${r.ingredients.map((i,k)=>{ const q=num(i.q); const sb=subsFor(i.n); return `<li><span class="q">${q!==null?fmtQty(q*f, i.u||""):"—"}</span><span>${esc(i.n)}</span>${sb?`<button class="swapb" data-act="subs" data-k="${k}" aria-expanded="false" aria-label="Par quoi remplacer ${esc(i.n)} ?" title="Par quoi le remplacer ?">${ico("swap",15)}</button>`:""}</li>${sb?`<li class="subs" id="subs-${k}" hidden>${sb.map(([n,fac,u,note])=>`<div class="sb2"><span>ou <b>${q!==null?fmtQty(q*f*fac, u ?? (i.u||""))+" ":""}${esc(n)}</b></span>${note?`<small>${esc(note)}</small>`:""}</div>`).join("")}</li>`:""}`; }).join("") || "<li class='muted'>Aucun ingrédient</li>"}</ul></div>
+    <ul class="ings">${r.ingredients.map((i,k)=>{ const q=num(i.q); const sb=subsFor(i.n); return `<li><span class="q">${q!==null?fmtQty(q*f, i.u||""):"—"}</span><span>${esc(i.n)}</span>${sb?`<button class="swapb" data-act="subs" data-k="${k}" aria-expanded="false" aria-label="Par quoi remplacer ${esc(i.n)} ?" title="Par quoi le remplacer ?">${ico("swap",15)}</button>`:""}</li>${sb?`<li class="subs" id="subs-${k}" hidden>${sb.map(([n,fac,u,note])=>`<div class="sb2"><span>ou <b>${q!==null?fmtQty(q*f*fac, u ?? (i.u||""))+" ":""}${esc((q!==null && q*f*fac>1 && n.includes("|")) ? n.split("|")[1] : n.split("|")[0])}</b></span>${note?`<small>${esc(note)}</small>`:""}</div>`).join("")}</li>`:""}`; }).join("") || "<li class='muted'>Aucun ingrédient</li>"}</ul></div>
     ${r.notes?`<label class="lbl">Étapes et notes</label><div class="panel" style="white-space:pre-wrap">${esc(r.notes)}</div>`:""}
     <label class="lbl">Ton avis</label><div class="panel">${reviewHtml(r)}<button class="btn ghost sm" style="width:100%;margin-top:8px" data-act="saveTip" data-id="${r.id}">Enregistrer la remarque</button></div>
     <label class="lbl">Ajouter au planning (${weekName().toLowerCase()})</label>
@@ -1223,10 +1227,8 @@ function openRecipe(id, fromSlot){
   const ings = r && r.ingredients.length ? r.ingredients : [{q:"",u:"g",n:""},{q:"",u:"g",n:""},{q:"",u:"g",n:""}];
   edit.tags = r ? [...(r.tags||[])] : []; edit.photo = undefined; edit.seasons = r ? [...(r.seasons||[])] : [];
   const pic = r ? photoSrc(r.id) : "";
-  const body = `${id||!IMPORT_URL?"":`<button class="btn ghost sm" style="width:100%;margin-bottom:8px" data-act="linkOpen">${ico("share",18)}Importer depuis un lien (Marmiton, 750g, blog…)</button>
-    <div id="linkBox" hidden><div class="addbar" style="margin:0 0 8px"><label class="search" style="margin:0;box-shadow:inset 0 0 0 1.5px var(--line)"><input id="linkInput" type="url" placeholder="https://www.marmiton.org/recettes/…" autocomplete="off"></label><button class="btn" data-act="linkRun">Importer</button></div></div>`}${id?"":`<button class="btn ghost sm" style="width:100%" data-act="pasteOpen">${ico("paste",18)}Coller une recette (Marmiton, notes, message…)</button>
-    <div id="pasteBox" hidden><textarea class="inp" id="pasteText" style="min-height:150px;margin-top:8px" placeholder="Colle ici le texte complet de la recette : titre, ingrédients, étapes…"></textarea><button class="btn" style="width:100%;margin-top:8px" data-act="pasteRun">${ico("sparkle",18)}Remplir automatiquement</button></div>
-    <button class="btn ghost sm" style="width:100%;margin-top:8px" data-act="ocrOpen">${ico("camera",18)}Prendre en photo une recette (livre, fiche)</button><input type="file" id="ocrFile" accept="image/*" hidden><p id="ocrMsg" class="muted" style="font-size:13.5px;margin:8px 2px 0" role="status" hidden></p>`}
+  const body = `${id?"":`<p class="lbl" style="margin-top:0">Gagner du temps</p><div class="imp3">${IMPORT_URL?`<button data-act="linkOpen">${ico("share",20)}<b>Lien</b><small>Marmiton, blog…</small></button>`:""}<button data-act="pasteOpen">${ico("paste",20)}<b>Coller</b><small>un texte</small></button><button data-act="ocrOpen">${ico("camera",20)}<b>Photo</b><small>livre, fiche</small></button></div>`}${id||!IMPORT_URL?"":`<div id="linkBox" hidden><div class="addbar" style="margin:0 0 8px"><label class="search" style="margin:0;box-shadow:inset 0 0 0 1.5px var(--line)"><input id="linkInput" type="url" placeholder="https://www.marmiton.org/recettes/…" autocomplete="off"></label><button class="btn" data-act="linkRun">Importer</button></div></div>`}${id?"":`<div id="pasteBox" hidden><textarea class="inp" id="pasteText" style="min-height:150px;margin-top:8px" placeholder="Colle ici le texte complet de la recette : titre, ingrédients, étapes…"></textarea><button class="btn" style="width:100%;margin-top:8px" data-act="pasteRun">${ico("sparkle",18)}Remplir automatiquement</button></div>
+    <input type="file" id="ocrFile" accept="image/*" hidden><p id="ocrMsg" class="muted" style="font-size:13.5px;margin:8px 2px 0" role="status" hidden></p>`}
     <label class="lbl" style="margin-top:${id?4:16}px">Nom du plat</label><input class="inp big" id="rName" value="${esc(r?r.name:"")}" placeholder="Ex : Lasagnes" autocomplete="off">
     <label class="lbl">Photo</label><div class="phbox" id="phBox">${photoEditHtml(pic)}</div>
     <input type="file" id="phFile" accept="image/*" hidden>
@@ -1246,7 +1248,7 @@ function openRecipe(id, fromSlot){
     ${id?`<button class="btn danger" style="width:100%;margin-top:18px" data-act="delRecipe">${ico("trash",18)}Supprimer cette recette</button>`:""}`;
   openModal({title: id ? "Modifier la recette" : "Nouvelle recette", body,
     foot:`<button class="btn ghost" data-act="close">Annuler</button><button class="btn" data-act="saveRecipe">Enregistrer</button>`, sticky:true});
-  if(!id) setTimeout(()=>$("#rName")?.focus(), 80);
+  if(!id && isDesk()) setTimeout(()=>$("#rName")?.focus(), 80);
 }
 const tagSegHtml = () => [...new Set([...TAGS, ...state.recipes.flatMap(r=>r.tags||[]), ...(edit.tags||[])])].map(t=>`<button data-act="pickTag" data-tag="${esc(t)}" class="${edit.tags.includes(t)?"on":""}" style="--c:#6b5a4c">#${esc(t)}</button>`).join("");
 const photoEditHtml = pic => pic
@@ -2093,6 +2095,7 @@ function dragEnd(drop){
   if(!d.on) return;
   clearInterval(d.loop); d.g.remove(); d.el.classList.remove("dragsrc"); d.t?.classList.remove("dropon"); document.body.classList.remove("dragging");
   dragBlock = true; setTimeout(()=>dragBlock = false, 400);
+  if(!d.t && Math.hypot(d.x-d.x0, d.y-d.y0) < 12){ setTimeout(()=>{ dragBlock = false; d.el.isConnected && d.el.click(); }, 60); return; }
   if(drop && d.t){
     const src = d.el.dataset.d + "-" + d.el.dataset.s;
     const dst = d.t.dataset.act === "jump" ? d.t.dataset.d + "-" + d.el.dataset.s : d.t.dataset.d + "-" + d.t.dataset.s;
@@ -2166,7 +2169,7 @@ function openHistory(){
       ${top.length?`<p class="muted" style="font-size:13.5px;margin:8px 0">Les plus faits : <b style="color:var(--ink)">${top.join(", ")}</b></p>`:""}
       ${Object.values(byDay).map(g=>`<div class="hd"><b>${g.day.toLocaleDateString("fr-FR",{weekday:"short", day:"numeric"})}</b> ${g.list.map(x=>`${esc(x.r.name)}${x.left?" (restes)":""}`).join(" · ")}</div>`).join("")}</details>`;
   }).join("");
-  openModal({title:"Ce qu'on a mangé", icon:"cal", body, foot:`<button class="btn" data-act="close">Fermer</button>`});
+  openModal({title:"Ce qu'on a mangé", icon:"cal", style:"--c:#3e4fa3", body, foot:`<button class="btn" data-act="close">Fermer</button>`});
 }
 
 /* ================= Par quoi remplacer un ingrédient ? ================= */
@@ -2174,7 +2177,7 @@ function openHistory(){
 const SUBS = [
   [/^creme( fraiche| liquide| epaisse| entiere)?( (epaisse|liquide|legere))?$/, [["Yaourt grec",1,null,"plus léger, à ajouter hors du feu"],["Lait de coco",1,null,"sans lactose, goût plus doux"],["Fromage blanc",1,null,"en fin de cuisson"]]],
   [/^beurre( doux| demi-sel| sale)?$/, [["Huile d'olive",0.8,null,"pour les plats salés"],["Margarine",1,null,""],["Compote de pommes",0.5,null,"dans les gâteaux, moins gras"]]],
-  [/^oeuf/, [["Compote de pommes",50,"g","dans les gâteaux (50 g par œuf)"],["Banane écrasée",0.5,"","dans les gâteaux (½ banane par œuf)"],["Graines de lin moulues",1,"c. à soupe","+ 3 c. à soupe d'eau, laisser gonfler 5 min"]]],
+  [/^oeuf/, [["Compote de pommes",50,"g","dans les gâteaux (50 g par œuf)"],["Banane écrasée|Bananes écrasées",0.5,"","dans les gâteaux (½ banane par œuf)"],["Graines de lin moulues",1,"c. à soupe","+ 3 c. à soupe d'eau, laisser gonfler 5 min"]]],
   [/^lait( entier| demi-ecreme| ecreme)?$/, [["Lait végétal (avoine, soja, amande)",1,null,""],["Eau + 1 c. à soupe de crème",1,null,"pour les sauces"]]],
   [/^sucre( en poudre| semoule| blanc)?$/, [["Miel",0.75,null,"baisser un peu le four"],["Sirop d'érable",0.75,null,""],["Sucre de coco",1,null,""]]],
   [/^farine/, [["Maïzena",0.5,null,"seulement pour épaissir une sauce"],["Poudre d'amande",1,null,"dans les gâteaux, sans gluten"]]],
@@ -2423,7 +2426,7 @@ function openBatch(onlyBatch){
   const body = `${anyBatch?`<button class="toggle ${onlyBatch?"on":""}" data-act="batchOnly" style="margin:0 0 12px"><span class="tx"><b>Seulement les recettes #Batch cooking</b><span>Sinon toutes les recettes de la semaine</span></span><span class="sw"></span></button>`:""}
     ${!list.length ? `<div class="empty">Aucune recette à préparer cette semaine.</div>` : `
     <div class="sec" style="margin-top:0">1. Tout éplucher et couper d'abord</div>
-    <div class="panel">${veg.length ? veg.map(i=>`<p style="margin:4px 0">${qtyLabel(i)?`<b class="q2">${qtyLabel(i)}</b> `:""}${esc(i.name)} <small class="muted">· ${esc([...i.from].filter(f=>names.has(f)).join(", "))}</small></p>`).join("") : `<p class="muted">Pas de légumes à préparer.</p>`}</div>
+    <div class="panel">${veg.length ? veg.map(i=>`<p style="margin:4px 0">${qtyLabel(i)?`<b class="q2">${qtyLabel(i)}</b> `:""}${esc(itemName(i))} <small class="muted">· ${esc([...i.from].filter(f=>names.has(f)).join(", "))}</small></p>`).join("") : `<p class="muted">Pas de légumes à préparer.</p>`}</div>
     <div class="sec">2. Lancer les cuissons longues en premier</div>
     <div class="panel">${list.map((x,i)=>`<p style="margin:6px 0"><b>${i+1}. ${esc(x.r.name)}</b> <small class="muted">· pour ${x.p} · ${x.r.cook?`cuisson ${fmtTime(+x.r.cook)}`:"sans cuisson"}${x.r.prep?` · prépa ${fmtTime(+x.r.prep)}`:""}</small></p>`).join("")}${tot?`<p class="muted" style="font-size:13px;margin:8px 0 0">Temps de préparation cumulé : environ ${fmtTime(tot)}.</p>`:""}</div>
     <div class="sec">3. Les étapes de chaque recette</div>
@@ -2991,6 +2994,7 @@ document.addEventListener("keydown", e=>{
   }
   if(e.key==="Escape" && !$("#overlay")?.dataset.sticky) closeModal();
 });
+try{ history.scrollRestoration = "manual"; }catch(e){}
 try{ if("serviceWorker" in navigator && isSecureContext){
   const hadCtrl = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register("sw.js").then(reg=>{ setInterval(()=>reg.update().catch(()=>{}), 30*60e3); document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) reg.update().catch(()=>{}); }); }).catch(()=>{});
