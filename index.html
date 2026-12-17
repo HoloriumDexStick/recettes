@@ -1029,7 +1029,7 @@ function openModal({title, icon, style="", body, foot="", sticky=false}){
   o.addEventListener("click", e=>{ if(e.target===o && !sticky) closeModal(); });
   document.body.appendChild(o);
   document.body.style.overflow = "hidden"; document.body.classList.add("modal-open");
-  if(matchMedia("(hover:hover)").matches){ const f=o.querySelector(".mbody input:not([type=checkbox]),.mbody textarea"); (f||o.querySelector("#mTitle")).focus({preventScroll:true}); }
+  if(matchMedia("(hover:hover) and (pointer:fine)").matches && !("ontouchstart" in window)){ const f=o.querySelector(".mbody input:not([type=checkbox]),.mbody textarea"); (f||o.querySelector("#mTitle")).focus({preventScroll:true}); }
   else o.querySelector("#mTitle").focus({preventScroll:true});
 }
 let modalReturn = null;
@@ -1044,7 +1044,7 @@ document.addEventListener("keydown", e=>{
 function closeModal(keep, fromPop){
   try{ stopScan(); }catch(e){}
   const had = !!$("#overlay"); $("#overlay")?.remove();
-  if(!keep){ document.body.style.overflow = ""; document.body.classList.remove("modal-open"); const r=modalReturn; modalReturn=null; if(r && r.isConnected && matchMedia("(hover:hover)").matches) try{ r.focus({preventScroll:true}); }catch(e){}
+  if(!keep){ document.body.style.overflow = ""; document.body.classList.remove("modal-open"); const r=modalReturn; modalReturn=null; if(r && r.isConnected && matchMedia("(hover:hover) and (pointer:fine)").matches && !("ontouchstart" in window)) try{ r.focus({preventScroll:true}); }catch(e){}
     if(had && !fromPop && !$("#cook") && !$("#store") && !$("#viewer")) layerClose(); }
 }
 function askConfirm(msg, yes, onYes){
