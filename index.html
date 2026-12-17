@@ -260,6 +260,38 @@
   #viewer{position:fixed;inset:0;z-index:35;background:var(--bg);display:flex;flex-direction:column}
   .vw-body{flex:1;overflow:auto;padding:6px 16px calc(24px + env(safe-area-inset-bottom));max-width:760px;width:100%;margin:0 auto}
   .vw-body .pack .bd{border:none;background:none;padding:0;color:inherit}
+
+  /* ----- Navigation ----- */
+  .tools{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px 12px;padding:2px 14px}
+  .tools::-webkit-scrollbar{display:none}
+  .tl{flex:none;display:inline-flex;align-items:center;gap:6px;padding:9px 13px;border-radius:12px;font-size:14px;font-weight:700;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line2);white-space:nowrap;min-height:40px}
+  .tl.main{background:var(--tomato);color:#fff;box-shadow:none}
+  .tl b{background:var(--tomato);color:#fff;border-radius:99px;font-size:11px;padding:1px 6px}
+  .wextra{margin-top:14px}
+  .rsearch{position:sticky;top:var(--hh);z-index:6;background:var(--bg);padding:2px 0 2px}
+  .rsearch .search{margin-bottom:10px}
+  .rtools{position:static}
+  .havebtn{padding:10px;font-size:14px}
+  .accnav{position:sticky;top:var(--hh);z-index:6;background:var(--bg);padding:2px 0 10px;margin:0}
+  .acc>.panel{scroll-margin-top:calc(var(--hh) + 56px)}
+  :focus:not(:focus-visible){outline:none}
+  @media(min-width:760px){
+    .acc{display:block;columns:2;column-gap:10px}
+    .acc>.panel{break-inside:avoid;margin-bottom:10px;display:block}
+    .tools{flex-wrap:wrap;overflow:visible;margin:0 0 12px;padding:0}
+  }
+  /* Ordi : onglets en haut, titre aligné sur le contenu */
+  @media(min-width:1000px){
+    header{padding-left:max(18px, calc((100vw - 1100px)/2 + 14px));padding-right:max(18px, calc((100vw - 1100px)/2 + 14px));min-height:76px}
+    nav.tabs{top:0;bottom:auto;left:auto;right:max(18px, calc((100vw - 1100px)/2 + 14px));width:auto;background:transparent;border:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:16px 0 0;gap:6px;z-index:10}
+    nav.tabs button{flex:none;flex-direction:row;gap:8px;font-size:14.5px;padding:10px 16px;max-width:none}
+    nav.tabs button svg.i{width:20px;height:20px}
+    nav.tabs .sdot{top:-3px;right:-5px}
+    main{padding-bottom:60px}
+    .fab{bottom:28px;right:max(18px, calc((100vw - 1100px)/2 - 70px))}
+    .toast{bottom:28px}
+    #gTimers{bottom:24px}
+  }
   /* Impression */
   #print{display:none}
   @media print{
@@ -667,7 +699,7 @@ function render(){
   refreshSlots();
   const dot = cloud.user ? `<i class="sdot" style="background:${(STATUS[cloud.status]||STATUS.ok)[1]}"></i>` : "";
   $("#tabs").innerHTML = [["semaine","cal","Semaine"],["recettes","book","Recettes"],["courses","cart","Courses"],["compte","user","Compte"]]
-    .map(([k,i,l])=>`<button data-tab="${k}" class="${tab===k?"on":""}" aria-current="${tab===k}"><span class="ti">${ico(i)}${k==="compte"?dot:""}</span>${l}</button>`).join("");
+    .map(([k,i,l],n)=>`<button data-tab="${k}" class="${tab===k?"on":""}" aria-current="${tab===k}" title="${l} (touche ${n+1})"><span class="ti">${ico(i)}${k==="compte"?dot:""}</span>${l}</button>`).join("");
   const planned = Object.keys(W().plan).filter(k=>slotOn(slotByKey(k.split("-")[1])||{}) && entryOf(W().plan[k])).length;
   const shop = computeList();
   const toBuy = shop.filter(i=>!i.pantry && !W().checked[i.key]).length + W().extras.filter(x=>!x.done).length;
@@ -746,8 +778,8 @@ function renderWeek(){
   if(!plannedHere && prev && Object.keys(prev.plan||{}).length){
     h += `<div class="banner soft"><p style="margin:0 0 8px">Ta semaine est vide. Tu veux repartir du planning de la semaine d'avant ?</p><button class="btn sm ghost" data-act="copyPrev">${ico("copy",18)}Reprendre la semaine d'avant</button></div>`;
   }
-  h += `<div class="wtools">${free && state.recipes.length?`<button class="btn ghost sm" data-act="ideas">${ico("sparkle",18)}Idées pour la semaine</button>`:""}<button class="btn ghost sm" data-act="templates">${ico("copy",18)}Semaines types</button>${plannedHere?`<button class="btn ghost sm" data-act="batch">${ico("chef",18)}Préparation</button>`:""}<button class="btn ghost sm" data-act="calendar">${ico("cal",18)}Agenda</button><button class="btn ghost sm" data-act="print">${ico("print",18)}Imprimer</button></div>`;
-  h += balanceHtml() + notesHtml();
+  const nNotes = (W().notes||[]).length;
+  h += `<div class="tools">${free && state.recipes.length?`<button class="tl main" data-act="ideas">${ico("sparkle",17)}Idées</button>`:""}${plannedHere?`<button class="tl" data-act="batch">${ico("chef",17)}Préparation</button>`:""}<button class="tl" data-act="templates">${ico("copy",17)}Semaines types</button><button class="tl" data-act="goNotes">${ico("edit",17)}Notes${nNotes?` <b>${nNotes}</b>`:""}</button><button class="tl" data-act="calendar">${ico("cal",17)}Agenda</button><button class="tl" data-act="print">${ico("print",17)}Imprimer</button></div>`;
   // Barre des jours (téléphone)
   h += `<div class="strip">` + DAYS.map((d,i)=>`<button class="sd ${i===today?"today":""}" data-act="jump" data-d="${i}" aria-label="Aller à ${d}">${d.slice(0,3)}<small>${dayDate(i).getDate()}</small><span class="dots">${SLOTS.map(s=>`<i style="${entryOf(W().plan[i+"-"+s.k])?`background:${s.c}`:""}"></i>`).join("")}</span></button>`).join("") + `</div>`;
   // Cartes jour (téléphone)
@@ -768,6 +800,7 @@ function renderWeek(){
     });
   });
   h += `</div>`;
+  h += `<div class="wextra" id="wextra">${balanceHtml()}${notesHtml()}</div>`;
   if(plannedHere) h += `<div style="text-align:center;margin-top:16px"><button class="btn ghost sm" data-act="clearWeek">${ico("trash",18)}Vider cette semaine</button></div>`;
   return h;
 }
@@ -820,7 +853,7 @@ function renderRecipes(){
     list.forEach(r=>have[r.id] = haveScore(r, terms));
     list = terms.length ? list.filter(r=>have[r.id].got.length).sort((a,b)=>(have[b.id].soon.length-have[a.id].soon.length) || (have[b.id].got.length-have[a.id].got.length) || (have[a.id].miss.length-have[b.id].miss.length)) : [];
   }
-  let h = `<div class="rtools"><label class="search">${ico("search")}<input id="recSearch" type="search" placeholder="Chercher un plat, un ingrédient…" value="${esc(recFilter.q)}" autocomplete="off" enterkeyhint="search">${recFilter.q?`<button class="clr" data-act="clearSearch" aria-label="Effacer la recherche">${ico("x",18)}</button>`:""}</label>`;
+  let h = `<div class="rsearch"><label class="search">${ico("search")}<input id="recSearch" type="search" placeholder="Chercher un plat, un ingrédient…" value="${esc(recFilter.q)}" autocomplete="off" enterkeyhint="search">${recFilter.q?`<button class="clr" data-act="clearSearch" aria-label="Effacer la recherche">${ico("x",18)}</button>`:""}</label></div><div class="rtools">`;
   h += `<button class="havebtn ${recFilter.haveOn?"on":""}" data-act="haveToggle">${ico("fridge",18)}${recFilter.haveOn?"Fermer « Avec ce que j'ai »":"Qu'est-ce que je fais avec ce que j'ai ?"}</button>`;
   if(recFilter.haveOn){
     const ns = (state.stock||[]).length;
@@ -957,6 +990,7 @@ function openItemMenu(key){
 /* ================= Modales ================= */
 function openModal({title, icon, style="", body, foot="", sticky=false}){
   closeModal(true);
+  layerOpen();
   const o = document.createElement("div"); o.className="overlay"; o.id="overlay";
   o.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="${style}"><div class="mhead">${icon?`<span class="mi">${ico(icon)}</span>`:""}<h2>${title}</h2><button class="xbtn" data-act="close" aria-label="Fermer">${ico("x")}</button></div><div class="mbody">${body}</div>${foot?`<div class="mfoot">${foot}</div>`:""}</div>`;
   if(sticky) o.dataset.sticky = "1";
@@ -964,7 +998,11 @@ function openModal({title, icon, style="", body, foot="", sticky=false}){
   document.body.appendChild(o);
   document.body.style.overflow = "hidden";
 }
-function closeModal(keep){ try{ stopScan(); }catch(e){} $("#overlay")?.remove(); if(!keep) document.body.style.overflow = ""; }
+function closeModal(keep, fromPop){
+  try{ stopScan(); }catch(e){}
+  const had = !!$("#overlay"); $("#overlay")?.remove();
+  if(!keep){ document.body.style.overflow = ""; if(had && !fromPop && !$("#cook") && !$("#store") && !$("#viewer")) layerClose(); }
+}
 function askConfirm(msg, yes, onYes){
   openModal({title:msg, body:"", foot:`<button class="btn ghost" data-act="close">Annuler</button><button class="btn" id="yesBtn">${yes}</button>`});
   $("#yesBtn").onclick = ()=>{ closeModal(); onYes(); };
@@ -1170,24 +1208,25 @@ function saveRecipe(){
 function renderAccount(){
   const st = recipeStats();
   const top = state.recipes.filter(r=>st[r.id]?.n).sort((a,b)=>st[b.id].n-st[a.id].n).slice(0,3);
-  return `<div class="acc">
+  const SECS = [["Compte","accountBox"],["Repas","s-repas"],["Placard","s-placard"],["À éviter","s-eviter"],["Rayons","s-rayons"],["Recettes de départ","s-depart"],["Chaque semaine","s-recur"],["Livre","s-livre"],["Sauvegarde","s-save"],["Chiffres","s-chiffres"]];
+  return `<div class="chips accnav">${SECS.map(([l,id])=>`<button class="chip" data-act="accJump" data-id="${id}">${l}</button>`).join("")}</div><div class="acc">
     <div class="panel" id="accountBox">${accountHtml()}</div>
     ${!standalone() && (deferredPrompt||isIOS||isAndroid) ? `<div class="panel"><div class="pt">Installer l'appli</div><p class="muted ps">${deferredPrompt?"Ajoute-la sur ton écran d'accueil comme une vraie appli.":isIOS?"Dans Safari : bouton Partager, puis « Sur l'écran d'accueil ».":"Menu du navigateur (⋮ ou ≡), puis « Installer l'application »."}</p>${deferredPrompt?`<button class="btn" style="width:100%" data-act="install">${ico("phone",18)}Installer</button>`:""}</div>` : ""}
-    <div class="panel"><div class="pt">Repas affichés</div><p class="muted ps">Choisis les repas à prévoir dans la semaine.</p><div class="seg">${ALL_SLOTS.map(s=>`<button data-act="toggleSlot" data-k="${s.k}" class="${slotOn(s)?"on":""}" style="${slotStyle(s)}">${s.label}</button>`).join("")}</div></div>
-    <div class="panel"><div class="pt">Toujours à la maison</div><p class="muted ps">Ces ingrédients ne sont jamais ajoutés aux courses.</p><div id="pantryBox">${pantryHtml()}</div>
+    <div class="panel" id="s-repas"><div class="pt">Repas affichés</div><p class="muted ps">Choisis les repas à prévoir dans la semaine.</p><div class="seg">${ALL_SLOTS.map(s=>`<button data-act="toggleSlot" data-k="${s.k}" class="${slotOn(s)?"on":""}" style="${slotStyle(s)}">${s.label}</button>`).join("")}</div></div>
+    <div class="panel" id="s-placard"><div class="pt">Toujours à la maison</div><p class="muted ps">Ces ingrédients ne sont jamais ajoutés aux courses.</p><div id="pantryBox">${pantryHtml()}</div>
       <div class="addbar" style="margin:10px 0 0"><label class="search" style="box-shadow:inset 0 0 0 1.5px var(--line)"><input id="pantryInput" placeholder="Ex : huile d'olive" autocomplete="off"></label><button class="btn" data-act="addPantry" aria-label="Ajouter">${ico("plus")}</button></div></div>
-    <div class="panel"><div class="pt">À éviter</div><p class="muted ps">Ingrédients que l'un de vous n'aime pas ou ne supporte pas. Les recettes concernées sont signalées et écartées des idées.</p><div id="avoidBox">${avoidHtml()}</div>
+    <div class="panel" id="s-eviter"><div class="pt">À éviter</div><p class="muted ps">Ingrédients que l'un de vous n'aime pas ou ne supporte pas. Les recettes concernées sont signalées et écartées des idées.</p><div id="avoidBox">${avoidHtml()}</div>
       <div class="addbar" style="margin:10px 0 0"><label class="search" style="box-shadow:inset 0 0 0 1.5px var(--line)"><input id="avoidInput" placeholder="Ex : champignons" autocomplete="off"></label><button class="btn" data-act="addAvoid" aria-label="Ajouter">${ico("plus")}</button></div></div>
-    <div class="panel"><div class="pt">Ordre des rayons</div><p class="muted ps">Dans l'ordre de ton parcours au magasin.</p><div class="rorder">${rayonList().map((r,i,a)=>`<div class="ro"><span>${i+1}. ${r}</span><button data-act="rayUp" data-r="${r}" ${i?"":"disabled"} aria-label="Monter ${r}">${ico("up",16)}</button><button data-act="rayDown" data-r="${r}" ${i<a.length-1?"":"disabled"} aria-label="Descendre ${r}">${ico("down",16)}</button></div>`).join("")}</div></div>
-    <div class="panel"><div class="pt">Recettes de départ</div><p class="muted ps">${Object.values(PACKS).reduce((n,p)=>n+p.recipes.length,0)} recettes toutes prêtes en 5 thèmes : classiques, végé, express, de saison, douceurs.</p><button class="btn ghost" style="width:100%" data-act="packs">${ico("book",18)}Voir les recettes de départ</button></div>
-    <div class="panel"><div class="pt">Achats de chaque semaine</div><p class="muted ps">Ajoutés automatiquement à chaque liste de courses. Pour en ajouter un, touche ${ico("repeat",14)} sur un article ajouté à la main dans les courses.</p>${(state.recurring||[]).length?`<div class="chips" style="flex-wrap:wrap">${state.recurring.map(r=>`<button class="chip" data-act="recDel" data-id="${r.id}">${esc(r.text)} <span>✕</span></button>`).join("")}</div>`:`<p class="muted" style="font-size:14px;margin:0">Aucun pour l'instant.</p>`}</div>
+    <div class="panel" id="s-rayons"><div class="pt">Ordre des rayons</div><p class="muted ps">Dans l'ordre de ton parcours au magasin.</p><div class="rorder">${rayonList().map((r,i,a)=>`<div class="ro"><span>${i+1}. ${r}</span><button data-act="rayUp" data-r="${r}" ${i?"":"disabled"} aria-label="Monter ${r}">${ico("up",16)}</button><button data-act="rayDown" data-r="${r}" ${i<a.length-1?"":"disabled"} aria-label="Descendre ${r}">${ico("down",16)}</button></div>`).join("")}</div></div>
+    <div class="panel" id="s-depart"><div class="pt">Recettes de départ</div><p class="muted ps">${Object.values(PACKS).reduce((n,p)=>n+p.recipes.length,0)} recettes toutes prêtes en 5 thèmes : classiques, végé, express, de saison, douceurs.</p><button class="btn ghost" style="width:100%" data-act="packs">${ico("book",18)}Voir les recettes de départ</button></div>
+    <div class="panel" id="s-recur"><div class="pt">Achats de chaque semaine</div><p class="muted ps">Ajoutés automatiquement à chaque liste de courses. Pour en ajouter un, touche ${ico("repeat",14)} sur un article ajouté à la main dans les courses.</p>${(state.recurring||[]).length?`<div class="chips" style="flex-wrap:wrap">${state.recurring.map(r=>`<button class="chip" data-act="recDel" data-id="${r.id}">${esc(r.text)} <span>✕</span></button>`).join("")}</div>`:`<p class="muted" style="font-size:14px;margin:0">Aucun pour l'instant.</p>`}</div>
     ${cloud.user?`<div class="panel"><div class="pt">Partager mon carnet en lecture seule</div><p class="muted ps">Un lien pour la famille ou les amis : ils voient tes recettes et peuvent copier celles qui leur plaisent dans leur carnet. Ils ne voient ni ton planning ni tes courses. Les photos ne sont pas partagées.</p>${myShareId()?`<div class="two"><button class="btn" data-act="publishShare">${ico("share",18)}Mettre à jour et partager</button><button class="btn danger" data-act="stopShare">Arrêter le partage</button></div>`:`<button class="btn ghost" style="width:100%" data-act="publishShare">${ico("share",18)}Créer le lien de partage</button>`}</div>`:""}
-    <div class="panel"><div class="pt">Mon livre de recettes</div><p class="muted ps">Toutes tes recettes mises en page, avec les photos. Choisis « Enregistrer en PDF » dans la fenêtre d'impression.</p><button class="btn ghost" style="width:100%" data-act="printBook">${ico("print",18)}Imprimer ou créer le PDF</button></div>
+    <div class="panel" id="s-livre"><div class="pt">Mon livre de recettes</div><p class="muted ps">Toutes tes recettes mises en page, avec les photos. Choisis « Enregistrer en PDF » dans la fenêtre d'impression.</p><button class="btn ghost" style="width:100%" data-act="printBook">${ico("print",18)}Imprimer ou créer le PDF</button></div>
     ${Object.keys(state.trash||{}).length?`<div class="panel"><div class="pt">Corbeille</div><p class="muted ps">Les recettes supprimées restent 30 jours ici.</p>${Object.values(state.trash).sort((a,b)=>b.deletedAt-a.deletedAt).map(t=>`<div class="ro"><span>${esc(t.name)}<small class="muted"> · il y a ${Math.max(0,Math.floor((Date.now()-t.deletedAt)/864e5))} j</small></span><button data-act="restore" data-id="${t.id}" aria-label="Restaurer">${ico("up",16)}</button><button data-act="purge" data-id="${t.id}" aria-label="Supprimer définitivement">${ico("trash",16)}</button></div>`).join("")}</div>`:""}
-    <div class="panel"><div class="pt">Sauvegarde dans un fichier</div><p class="muted ps">${cloud.user?"Tes recettes sont déjà sauvegardées en ligne. Tu peux aussi garder une copie dans un fichier.":"Tes recettes sont enregistrées sur cet appareil. Fais une sauvegarde de temps en temps, et surtout avant de changer de téléphone."}</p>
+    <div class="panel" id="s-save"><div class="pt">Sauvegarde dans un fichier</div><p class="muted ps">${cloud.user?"Tes recettes sont déjà sauvegardées en ligne. Tu peux aussi garder une copie dans un fichier.":"Tes recettes sont enregistrées sur cet appareil. Fais une sauvegarde de temps en temps, et surtout avant de changer de téléphone."}</p>
       <div class="two"><button class="btn ghost" data-act="export">${ico("down",18)}Sauvegarder</button><button class="btn ghost" data-act="import">${ico("up",18)}Restaurer</button></div>
       <input type="file" id="importFile" accept=".json,application/json" hidden></div>
-    <div class="panel"><div class="pt">En chiffres</div><div class="stats"><div><b>${state.recipes.length}</b><span>recettes</span></div><div><b>${state.recipes.filter(r=>r.fav).length}</b><span>favoris</span></div><div><b>${Object.values(state.weeks).reduce((n,w)=>n+Object.keys(w.plan||{}).length,0)}</b><span>repas prévus</span></div></div>
+    <div class="panel" id="s-chiffres"><div class="pt">En chiffres</div><div class="stats"><div><b>${state.recipes.length}</b><span>recettes</span></div><div><b>${state.recipes.filter(r=>r.fav).length}</b><span>favoris</span></div><div><b>${Object.values(state.weeks).reduce((n,w)=>n+Object.keys(w.plan||{}).length,0)}</b><span>repas prévus</span></div></div>
       ${top.length?`<p class="muted ps" style="margin:10px 0 0">Les plus faites : ${top.map(r=>`<b style="color:var(--ink)">${esc(r.name)}</b> (${st[r.id].n})`).join(", ")}</p>`:""}</div>
   </div>`;
 }
@@ -1620,14 +1659,14 @@ async function keepAwake(on){
 document.addEventListener("visibilitychange", ()=>{ if(cookCtx && document.visibilityState==="visible") keepAwake(true); });
 function openCook(id, pers){
   const r = getRecipe(id); if(!r) return;
-  closeModal();
+  closeModal(true);   // on garde l'étape d'historique pour le mode cuisine
   cookCtx = {id, p: pers || r.portions, step: -1, ticked: {}};
-  keepAwake(true);
+  keepAwake(true); layerOpen();
   document.body.insertAdjacentHTML("beforeend", `<div id="cook" role="dialog" aria-modal="true" style="${catStyle(r.cat)}"></div>`);
   document.body.style.overflow = "hidden";
   drawCook();
 }
-function closeCook(){ if(voice){ voice.on = false; try{ voice.rec.stop(); }catch(e){} voice = null; } $("#cook")?.remove(); cookCtx = null; keepAwake(false); document.body.style.overflow = ""; tickTimers(); }
+function closeCook(fromPop){ if(!fromPop && $("#cook")) layerClose(); if(voice){ voice.on = false; try{ voice.rec.stop(); }catch(e){} voice = null; } $("#cook")?.remove(); cookCtx = null; keepAwake(false); document.body.style.overflow = ""; tickTimers(); }
 function drawCook(){
   const el = $("#cook"); if(!el || !cookCtx) return;
   const r = getRecipe(cookCtx.id); const steps = splitSteps(r.notes); const n = steps.length;
@@ -1845,11 +1884,11 @@ function haveScore(r, terms){
 /* ================= Mode magasin ================= */
 let storeOn = false;
 function openStore(){
-  storeOn = true; keepAwake(true);
+  storeOn = true; keepAwake(true); layerOpen();
   document.body.insertAdjacentHTML("beforeend", `<div id="store" role="dialog" aria-modal="true"></div>`);
   document.body.style.overflow = "hidden"; drawStore();
 }
-function closeStore(){ $("#store")?.remove(); storeOn = false; keepAwake(false); document.body.style.overflow = ""; render(); }
+function closeStore(fromPop){ if(!fromPop && $("#store")) layerClose(); $("#store")?.remove(); storeOn = false; keepAwake(false); document.body.style.overflow = ""; render(); }
 function drawStore(){
   const el = $("#store"); if(!el) return;
   const items = computeList().filter(i=>!i.pantry && !W().checked[i.key]);
@@ -2203,6 +2242,7 @@ async function stopShare(){
 }
 let viewer = null;
 async function openViewer(sid){
+  layerOpen();
   document.body.insertAdjacentHTML("beforeend", `<div id="viewer"><div class="ck-top"><button class="xbtn" data-act="closeViewer" aria-label="Fermer">${ico("x")}</button><b>Carnet partagé</b><span></span></div><div class="vw-body"><div class="empty">Chargement…</div></div></div>`);
   document.body.style.overflow = "hidden";
   try{
@@ -2234,7 +2274,7 @@ function vwAdd(i){
   const c = {id:uid(), createdAt:Date.now(), name:String(r.name).slice(0,120), cat:CATS[r.cat]?r.cat:"Autre", portions:+r.portions||4, notes:String(r.notes||""), ingredients:(r.ingredients||[]).map(g=>({q:num(g.q), u:UNITS.includes(g.u)?g.u:"", n:String(g.n||"")})), ...(+r.prep?{prep:+r.prep}:{}), ...(+r.cook?{cook:+r.cook}:{}), ...((r.tags||[]).length?{tags:r.tags.map(String)}:{})};
   state.recipes.push(c); save(); closeModal(); toast(`« ${c.name} » ajoutée à ton carnet`);
 }
-function closeViewer(){ $("#viewer")?.remove(); viewer = null; document.body.style.overflow = ""; render(); }
+function closeViewer(fromPop){ if(!fromPop && $("#viewer")) layerClose(); $("#viewer")?.remove(); viewer = null; document.body.style.overflow = ""; render(); }
 
 /* ================= Connexion par e-mail ================= */
 const EMAIL_KEY = "mes-recettes-email";
@@ -2261,6 +2301,56 @@ async function finishEmailLink(){
   history.replaceState(null, "", location.pathname);
 }
 
+/* ================= Navigation : bouton retour, onglets, défilement ================= */
+// Chaque fenêtre ouverte (recette, repas, mode cuisine…) ajoute une étape à l'historique :
+// le bouton retour du téléphone la ferme au lieu de quitter l'appli.
+let skipPop = 0;
+const TABS = ["semaine","recettes","courses","compte"];
+const scrollMem = {};
+function layerOpen(){ if(!(history.state && history.state.layer)) history.pushState({layer:1, tab}, "", location.pathname + "#" + tab); }
+function layerClose(){ if(history.state && history.state.layer){ skipPop++; history.back(); } }
+function goTab(t, fromPop){
+  if(!TABS.includes(t)) t = "semaine";
+  if(t === tab){ window.scrollTo({top:0, behavior:"smooth"}); return; }
+  scrollMem[tab] = window.scrollY;
+  const prev = tab; tab = t; render();
+  window.scrollTo({top: scrollMem[t] || 0, behavior:"instant"});
+  if(fromPop) return;
+  // depuis Semaine : une étape d'historique (retour = revenir à Semaine) ; entre les autres onglets : on la remplace
+  if(prev === "semaine" && t !== "semaine") history.pushState({tab:t}, "", location.pathname + "#" + t);
+  else history.replaceState({tab:t}, "", location.pathname + "#" + t);
+}
+addEventListener("popstate", e=>{
+  if(skipPop > 0){ skipPop--; return; }
+  const o = $("#overlay");
+  if(o){
+    if(o.dataset.sticky){ history.pushState({layer:1, tab}, "", location.pathname + "#" + tab); toast("Touche « Annuler » ou « Enregistrer » pour quitter"); return; }
+    closeModal(false, true); return;
+  }
+  if($("#cook")){ closeCook(true); return; }
+  if($("#store")){ closeStore(true); return; }
+  if($("#viewer")){ closeViewer(true); return; }
+  goTab((e.state && e.state.tab) || "semaine", true);
+});
+
+/* Raccourcis clavier (ordi) : 1 à 4 = onglets, / = chercher, N = nouvelle recette, ← → = semaines */
+document.addEventListener("keydown", e=>{
+  if(e.ctrlKey || e.metaKey || e.altKey) return;
+  if(document.activeElement?.matches?.("input, textarea, select") || $("#overlay") || $("#cook") || $("#store") || $("#viewer")) return;
+  if(/^[1-4]$/.test(e.key)){ goTab(TABS[+e.key-1]); e.preventDefault(); }
+  else if(e.key === "/"){ e.preventDefault(); if(tab !== "recettes") goTab("recettes"); setTimeout(()=>$("#recSearch")?.focus(), 30); }
+  else if(e.key === "n" || e.key === "N"){ e.preventDefault(); openRecipe(null, false); }
+  else if((e.key === "ArrowLeft" || e.key === "ArrowRight") && (tab === "semaine" || tab === "courses")){ weekOffset += e.key === "ArrowLeft" ? -1 : 1; render(); }
+});
+
+/* Glisser sur la barre des jours ou sur la semaine pour changer de semaine (téléphone) */
+let swipe = null;
+document.addEventListener("touchstart", e=>{ const z = e.target.closest(".strip, .wnav"); swipe = z ? {x:e.touches[0].clientX, y:e.touches[0].clientY} : null; }, {passive:true});
+document.addEventListener("touchend", e=>{
+  if(!swipe) return; const t = e.changedTouches[0]; const dx = t.clientX - swipe.x, dy = t.clientY - swipe.y; swipe = null;
+  if(Math.abs(dx) > 70 && Math.abs(dy) < 40){ weekOffset += dx < 0 ? 1 : -1; render(); toast(weekName()); }
+}, {passive:true});
+
 /* ================= Événements ================= */
 function addExtra(){
   const i = $("#extraInput"); const v = i.value.trim(); if(!v) return;
@@ -2269,11 +2359,11 @@ function addExtra(){
 }
 document.addEventListener("click", e=>{
   const t = e.target.closest("[data-tab],[data-act]"); if(!t) return;
-  if(t.dataset.tab){ tab = t.dataset.tab; render(); window.scrollTo({top:0,behavior:"instant"}); return; }
+  if(t.dataset.tab){ goTab(t.dataset.tab); return; }
   const a = t.dataset.act;
   switch(a){
     case "close": closeModal(); break;
-    case "settings": tab = "compte"; render(); break;
+    case "settings": goTab("compte"); break;
     case "hideHint": state.seenHint = true; save(); render(); break;
     case "jump": document.getElementById("day-"+t.dataset.d)?.scrollIntoView({behavior:"smooth",block:"start"}); break;
     case "clearWeek": closeModal(); askConfirm(`Vider le planning (${weekName().toLowerCase()}) ?`, "Vider", ()=>{ const b = snap(); W().plan = {}; W().checked = {}; save(); render(); toastUndo("Semaine vidée", b); }); break;
@@ -2343,7 +2433,9 @@ document.addEventListener("click", e=>{
       const [dd,kk] = dst.split("-"); toastUndo(B ? "Repas échangés" : `Déplacé : ${DAYS[+dd]} ${slotByKey(kk).label.toLowerCase()}`, b); break;
     }
     case "ideas": openIdeas(); break;
+    case "goNotes": { const d = document.querySelector("#wextra details:last-of-type"); if(d){ d.open = true; d.scrollIntoView({behavior:"smooth", block:"center"}); setTimeout(()=>$("#noteInput")?.focus({preventScroll:true}), 400); } break; }
     case "packs": openPacks(); break;
+    case "accJump": document.getElementById(t.dataset.id)?.scrollIntoView({behavior:"smooth", block:"start"}); break;
     case "addPack": { const n = addPack(t.dataset.k); save(); render(); openPacks(); toast(n ? `${plural(n,"recette ajoutée","recettes ajoutées")}` : "Déjà dans ton carnet"); break; }
     case "stockOpen": openStockItem(t.dataset.id); break;
     case "stockSave": {
@@ -2419,7 +2511,7 @@ document.addEventListener("click", e=>{
       const r = getRecipe(t.dataset.id); const v = ($("#rTip")?.value || "").trim(); if(v) r.tip = v; else delete r.tip; save(); render();
       if(t.dataset.close) closeModal(); toast("Avis enregistré"); break;
     }
-    case "cookDone": { const id = cookCtx.id; closeCook(); openRate(id); break; }
+    case "cookDone": { const id = cookCtx.id; closeCook(true); openRate(id); break; }
     case "shareRecipe": shareRecipe(t.dataset.id, +t.dataset.p); break;
     case "printBook": printBook(); break;
     case "restore": restoreRecipe(t.dataset.id); save(); render(); toast("Recette restaurée"); break;
@@ -2597,7 +2689,10 @@ addEventListener("resize", ()=>document.documentElement.style.setProperty("--hh"
 // Raccourcis de l'icône (?go=courses, ?go=magasin, ?go=recette, ?go=aujourdhui)
 try{
   const go = new URLSearchParams(location.search).get("go");
-  if(go){ history.replaceState(null, "", location.pathname); tab = go==="courses"||go==="magasin" ? "courses" : go==="recette" ? "recettes" : "semaine"; }
+  const hashTab = location.hash.slice(1);
+  if(TABS.includes(hashTab)) tab = hashTab;
+  if(go){ tab = go==="courses"||go==="magasin" ? "courses" : go==="recette" ? "recettes" : "semaine"; }
+  history.replaceState({tab}, "", location.pathname + (tab!=="semaine" ? "#"+tab : ""));
   render(); loadPhotos();
   if(go==="magasin") openStore();
   const carnet = new URLSearchParams(location.search).get("carnet");
