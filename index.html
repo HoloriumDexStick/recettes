@@ -350,7 +350,7 @@
   .strip{position:sticky;top:var(--hh);z-index:7;background:var(--bg);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding:4px 0 10px;margin-bottom:4px}
   .sd{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 0 7px;border-radius:12px;background:var(--card);box-shadow:var(--shadow);font-size:13px;font-weight:700}
   .sd.today{background:var(--inv);color:var(--inv-ink)}
-  .dots{display:flex;gap:3px}
+  .dots{display:flex;gap:3px;min-height:6px}
   .dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}
   .sd.today .dots i{background:color-mix(in srgb,var(--inv-ink) 30%,transparent)}
   .days{display:grid;gap:14px}
@@ -812,7 +812,7 @@ function renderWeek(){
   const nNotes = (W().notes||[]).length;
   h += `<div class="tools">${free && state.recipes.length?`<button class="tl main" data-act="ideas">${ico("sparkle",17)}Idées</button>`:""}${plannedHere?`<button class="tl" data-act="batch">${ico("chef",17)}Préparation</button>`:""}<button class="tl" data-act="templates">${ico("copy",17)}Semaines types</button><button class="tl" data-act="goNotes">${ico("edit",17)}Notes${nNotes?` <b>${nNotes}</b>`:""}</button><button class="tl" data-act="calendar">${ico("cal",17)}Agenda</button><button class="tl" data-act="print">${ico("print",17)}Imprimer</button></div>`;
   // Barre des jours (téléphone)
-  h += `<div class="strip">` + DAYS.map((d,i)=>`<button class="sd ${i===today?"today":""}" data-act="jump" data-d="${i}" aria-label="Aller à ${d}">${d.slice(0,3)}<small>${dayDate(i).getDate()}</small><span class="dots">${SLOTS.map(s=>`<i style="${entryOf(W().plan[i+"-"+s.k])?`background:${s.c}`:""}"></i>`).join("")}</span></button>`).join("") + `</div>`;
+  h += `<div class="strip">` + DAYS.map((d,i)=>`<button class="sd ${i===today?"today":""}" data-act="jump" data-d="${i}" aria-label="Aller à ${d}">${d.slice(0,3)}<small>${dayDate(i).getDate()}</small><span class="dots">${SLOTS.filter(s=>entryOf(W().plan[i+"-"+s.k])).map(s=>`<i style="background:${s.c}"></i>`).join("")}</span></button>`).join("") + `</div>`;
   // Cartes jour (téléphone)
   h += `<div class="days">` + DAYS.map((d,i)=>{
     const n = SLOTS.filter(s=>entryOf(W().plan[i+"-"+s.k])).length;
