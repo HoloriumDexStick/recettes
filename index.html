@@ -2469,6 +2469,15 @@ function balanceHtml(){
 }
 
 /* ================= Notes de la semaine ================= */
+function openNotes(){
+  const n = W().notes || [];
+  const body = `${n.length?n.map(x=>`<div class="note"><span><b>${esc(x.by||"Moi")}</b> · ${esc(x.text)}</span><button class="del" data-act="noteDel" data-id="${x.id}" aria-label="Supprimer">${ico("x",16)}</button></div>`).join(""):`<p class="muted" style="margin:0 0 10px">Un petit mot pour vous deux sur cette semaine : invités, un soir au resto, une course à ne pas oublier…</p>`}
+    <div class="addbar" style="margin:10px 0 0"><label class="search" style="margin:0;box-shadow:inset 0 0 0 1.5px var(--line)"><input id="noteInputM" placeholder="Ex : on reçoit tes parents samedi" autocomplete="off" enterkeyhint="send" aria-label="Nouvelle note"></label><button class="btn" data-act="noteAdd" aria-label="Envoyer">${ico("check")}</button></div>`;
+  const keep = $("#overlay")?.dataset.notes;
+  if(keep){ $("#overlay .mbody").innerHTML = body; return; }
+  openModal({title:"Notes de la semaine", icon:"edit", style:"--c:#c93d22", body});
+  $("#overlay").dataset.notes = "1";
+}
 function notesHtml(){
   const n = W().notes || [];
   return `<details class="panel baln" ${n.length?"open":""}><summary><b>Notes de la semaine</b><small class="muted"> · ${n.length?plural(n.length,"message","messages"):"pour vous deux"}</small></summary>
@@ -2732,7 +2741,7 @@ document.addEventListener("click", e=>{
       const [dd,kk] = dst.split("-"); toastUndo(B ? "Repas échangés" : `Déplacé : ${DAYS[+dd]} ${slotByKey(kk).label.toLowerCase()}`, b); break;
     }
     case "ideas": openIdeas(); break;
-    case "goNotes": { const d = document.querySelector("#wextra details:last-of-type"); if(d){ d.open = true; d.scrollIntoView({behavior:"smooth", block:"center"}); setTimeout(()=>$("#noteInput")?.focus({preventScroll:true}), 400); } break; }
+    case "goNotes": openNotes(); break;
     case "packs": openPacks(); break;
     case "accJump": document.getElementById(t.dataset.id)?.scrollIntoView({behavior:"smooth", block:"start"}); break;
     case "addPack": { const n = addPack(t.dataset.k); save(); render(); openPacks(); toast(n ? `${plural(n,"recette ajoutée","recettes ajoutées")}` : "Déjà dans ton carnet"); break; }
@@ -2773,7 +2782,7 @@ document.addEventListener("click", e=>{
     case "batch": openBatch(); break;
     case "batchOnly": openBatch($("#overlay")?.dataset.batch !== "1"); break;
     case "noteAdd": addNote(); break;
-    case "noteDel": W().notes = (W().notes||[]).filter(x=>x.id!==t.dataset.id); save(); render(); break;
+    case "noteDel": W().notes = (W().notes||[]).filter(x=>x.id!==t.dataset.id); save(); render(); if($("#overlay")?.dataset.notes) openNotes(); break;
     case "saveNote": { const p = W().plan[slotCtx.key]; if(!p) break; const v = $("#mealNote").value.trim(); if(v) p.note = v; else delete p.note; save(); render(); openSlot(slotCtx.d, slotCtx.sk); toast("Note enregistrée"); break; }
     case "voice": toggleVoice(); break;
     case "emailLink": sendEmailLink(); break;
@@ -2893,9 +2902,9 @@ document.addEventListener("click", e=>{
   }
 });
 function addNote(){
-  const i = $("#noteInput"); const v = i.value.trim(); if(!v) return;
+  const inM = $("#overlay")?.dataset.notes; const i = inM ? $("#noteInputM") : $("#noteInput"); const v = i.value.trim(); if(!v) return;
   W().notes = W().notes || []; W().notes.push({id:uid(), text:v, by:myName()||"", at:Date.now()});
-  save(); render(); setTimeout(()=>$("#noteInput")?.focus(), 0);
+  save(); render(); if(inM){ openNotes(); setTimeout(()=>$("#noteInputM")?.focus(), 0); } else setTimeout(()=>$("#noteInput")?.focus(), 0);
 }
 function addStock(){
   const i = $("#stockInput"); const v = i.value.trim(); if(!v) return;
@@ -2960,7 +2969,7 @@ document.addEventListener("keydown", e=>{
   if(e.key==="Enter" && e.target.id==="tagInput"){ e.preventDefault(); addTag(); }
   if(e.key==="Enter" && e.target.id==="stockInput"){ e.preventDefault(); addStock(); }
   if(e.key==="Enter" && e.target.id==="linkInput"){ e.preventDefault(); importFromLink(); }
-  if(e.key==="Enter" && e.target.id==="noteInput"){ e.preventDefault(); addNote(); }
+  if(e.key==="Enter" && (e.target.id==="noteInput" || e.target.id==="noteInputM")){ e.preventDefault(); addNote(); }
   if(e.key==="Enter" && e.target.id==="scanCode"){ e.preventDefault(); lookupCode(e.target.value); }
   if(e.key==="Enter" && e.target.id==="emailInput"){ e.preventDefault(); sendEmailLink(); }
   if(e.key==="Enter" && e.target.id==="qtyInput"){ e.preventDefault(); document.querySelector('[data-act="setQty"]')?.click(); }
