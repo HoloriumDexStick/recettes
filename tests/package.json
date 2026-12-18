@@ -1,0 +1,11 @@
+{
+  "name": "mes-recettes-tests",
+  "private": true,
+  "description": "Outils utilisés seulement par les tests (contrôle d'accessibilité, lecture de photo hors ligne).",
+  "dependencies": {
+    "axe-core": "^4.10.0",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0",
+    "@tesseract.js-data/fra": "1.0.0"
+  }
+}

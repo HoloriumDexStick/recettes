@@ -1,0 +1,4 @@
+tests/node_modules/
+tests/recette-test.jpg
+tests/.pytest_cache/
+__pycache__/

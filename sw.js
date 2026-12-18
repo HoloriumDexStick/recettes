@@ -1,6 +1,6 @@
 // Fait marcher l'appli sans réseau (au magasin, en sous-sol…)
-const CACHE = "recettes-v18";
-const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
+const CACHE = "recettes-v20";
+const SHELL = ["./", "./index.html", "./css/app.css", "./js/base.js", "./js/recettes-depart.js", "./js/vues.js", "./js/fenetres.js", "./js/semaine.js", "./js/recettes.js", "./js/courses.js", "./js/cuisine.js", "./js/compte.js", "./js/app.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));
