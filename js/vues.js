@@ -211,7 +211,17 @@ function computeList(week){
       it.from.add(r.name);
     }
   }
-  return mergeUnits(Object.values(map)).sort((a,b)=>a.name.localeCompare(b.name,"fr"));
+  return joinSameName(mergeUnits(Object.values(map))).sort((a,b)=>a.name.localeCompare(b.name,"fr"));
+}
+// Même ingrédient avec des unités qu'on ne peut pas additionner (ex : 3 kg et 9 pommes de terre) : une seule ligne « 3 kg + 9 »
+function joinSameName(items){
+  const by = {}; items.forEach(i=>(by[i.nk] ||= []).push(i));
+  return Object.values(by).map(g=>{
+    if(g.length < 2) return g[0];
+    const parts = g.filter(i=>i.q!==null).sort((a,b)=>(a.u===""||a.u==="pièce") - (b.u===""||b.u==="pièce"));
+    const from = new Set(); g.forEach(i=>i.from.forEach(f=>from.add(f)));
+    return {...g[0], key: g[0].nk + "|" + g.map(i=>i.u).sort().join("+"), q:null, u:"", parts, from};
+  });
 }
 // Additionne cuillères, grammes et millilitres d'un même ingrédient (ex : 2 c. à soupe de sucre + 200 g = 225 g)
 const SPOON = {"c. à soupe":15, "c. à café":5, "ml":1};
@@ -253,7 +263,7 @@ function renderShopping(all){
   if(!total && !pantry.length && !inStock.length) return h + `<div class="empty"><b>Ta liste est vide.</b><br>Choisis des plats dans <b>Semaine</b> : les ingrédients arrivent ici automatiquement, additionnés et rangés par rayon.</div>`;
   // Budget
   let cost = 0, priced = 0;
-  todo.forEach(i=>{ const c = costOf(i.nk, i.u, i.q); if(c!==null){ cost += c; priced++; } });
+  todo.forEach(i=>{ const c = i.parts ? i.parts.reduce((s,p)=>{ const x = costOf(p.nk, p.u, p.q); return s===null||x===null ? null : s+x; }, 0) : costOf(i.nk, i.u, i.q); if(c!==null){ cost += c; priced++; } });
   if(total){
     h += `<div class="sum"><div class="row"><div style="flex:1"><div class="big">${total-got}</div><div class="muted" style="font-size:14px">à acheter · ${got} déjà là${priced?` · <b class="eur">≈ ${fmtEur(cost)}</b>${priced<todo.length?` <span title="prix connus pour ${priced} articles sur ${todo.length}">(${priced}/${todo.length} prix)</span>`:""}`:""}</div></div><button class="btn sm" data-act="share">${ico("share",18)}Partager</button></div>
       <div class="bar"><i style="width:${Math.round(got/total*100)}%"></i></div>

@@ -158,6 +158,18 @@ def test_un_ingredient_commun_a_deux_recettes_ne_fait_qu_une_ligne(phone):
     assert lines[0].startswith("3")
 
 
+def test_meme_ingredient_avec_des_unites_differentes_sur_une_ligne(phone):
+    phone.start_with_recipes()
+    phone.set_state("""const a=s.recipes[0], b=s.recipes[1];
+        a.ingredients=[{q:'1',u:'kg',n:'Pommes de terre'}]; b.ingredients=[{q:'4',u:'',n:'Pommes de terre'}];
+        const k=(%s)(0); s.weeks[k]={plan:{'0-midi':{rid:a.id,p:a.portions},'1-soir':{rid:b.id,p:b.portions}},checked:{},extras:[]}""" % MONDAY_KEY_JS)
+    phone.page.click("[data-tab=courses]")
+    lines = [t for t in phone.page.locator(".si .nm").all_inner_texts() if "Pommes de terre" in t]
+    assert len(lines) == 1 and "+" in lines[0], lines
+    phone.page.click("[data-act=check] >> nth=0")
+    assert phone.page.locator(".si.done").count() == 1
+
+
 def test_cocher_un_article_ne_fait_pas_clignoter_la_page(phone):
     phone.page.click("[data-tab=courses]")
     phone.page.fill("#extraInput", "Lait")

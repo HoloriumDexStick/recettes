@@ -65,7 +65,7 @@ Les semaines de plus d'un an sont supprimées automatiquement.
 ### Mettre en ligne une modification
 
 1. Modifier les fichiers, puis lancer les tests (`tests/run.sh`).
-2. **Changer le numéro `CACHE` dans `sw.js`** (par exemple `recettes-v20` → `recettes-v21`) :
+2. **Changer le numéro `CACHE` dans `sw.js`** (par exemple `recettes-v21` → `recettes-v22`) :
    sinon les téléphones gardent l'ancienne version hors ligne. Si on ajoute un fichier, l'ajouter aussi dans `SHELL`.
 3. Changer `APP_VERSION` dans `js/base.js` (affiché en bas de l'onglet Compte).
 4. Pousser sur `main` : GitHub Pages publie en une minute environ. L'appli propose alors « Mettre à jour ».

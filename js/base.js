@@ -87,7 +87,7 @@ const CATS = {
 };
 const CAT_NAMES = Object.keys(CATS);
 const UNITS = ["","g","kg","ml","cl","L","pièce","c. à soupe","c. à café","pincée","sachet","boîte","tranche","gousse","botte","pot","verre"];
-const APP_VERSION = "2026.12.18";
+const APP_VERSION = "2026.12.18b";
 const UNIT_PL = {"pincée":"pincées","sachet":"sachets","boîte":"boîtes","tranche":"tranches","gousse":"gousses","botte":"bottes","pot":"pots","verre":"verres"};
 const COUNTABLE = new Set(["","pièce","sachet","boîte","tranche","gousse","botte","pot","verre"]);
 const KEY = "mes-recettes-v1";

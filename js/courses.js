@@ -144,4 +144,4 @@ function ensureRecurring(){
 /* ================= Quantité modifiée à la main ================= */
 // « 10 Carotte » → « 10 Carottes » (noms d'un seul mot, comptés à la pièce)
 const itemName = i => (!(W().qtyFix||{})[i.key] && i.q>=2 && (i.u===""||i.u==="pièce") && /^[\p{L}œ'-]+$/u.test(i.name) && !/[sxz]$/i.test(i.name)) ? i.name+"s" : i.name;
-const qtyLabel = i => (W().qtyFix||{})[i.key] || (i.q!==null ? fmtQty(i.q, i.u) : "");
+const qtyLabel = i => (W().qtyFix||{})[i.key] || (i.parts ? i.parts.map(p=>fmtQty(p.q, p.u)).join(" + ") : i.q!==null ? fmtQty(i.q, i.u) : "");
